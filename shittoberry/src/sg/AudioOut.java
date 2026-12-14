@@ -5,18 +5,18 @@ import javax.microedition.media.Manager;
 import javax.microedition.media.Player;
 import javax.microedition.media.control.VolumeControl;
 
-/** One-voice WAV playback through MMAPI (javax.microedition.media). */
+/** One-voice WAV playback through MMAPI (javax.microedition.media). Thread-safe: called from the render thread and the UI thread. */
 public final class AudioOut {
 
     private Player player;
     private String error;
 
     /** Last error text, or null. */
-    public String error() {
+    public synchronized String error() {
         return error;
     }
 
-    public void play(byte[] wav, boolean loop) {
+    public synchronized void play(byte[] wav, boolean loop) {
         stop();
         error = null;
         try {
@@ -41,7 +41,7 @@ public final class AudioOut {
         }
     }
 
-    public void stop() {
+    public synchronized void stop() {
         if (player != null) {
             try {
                 player.stop();

@@ -2,6 +2,7 @@ package sg;
 
 import java.util.Random;
 import javax.microedition.media.Manager;
+import net.rim.device.api.system.Application;
 import net.rim.device.api.system.Display;
 import net.rim.device.api.ui.Font;
 import net.rim.device.api.ui.Graphics;
@@ -10,6 +11,7 @@ import net.rim.device.api.ui.container.FullScreen;
 /**
  * ShittoBerry main screen: parameter list + waveform scope, driven by the QWERTY keyboard.
  * The trackwheel is optional (only fine value change + replay), because the wheel may skip.
+ * Rendering and Player start run on a background thread, so the keyboard never freezes.
  */
 public final class SynthScreen extends FullScreen {
 
@@ -48,8 +50,13 @@ public final class SynthScreen extends FullScreen {
     private boolean hold = false;
     private byte[] wav = null;
     private String msg = "PLAY: A-L / W E T Y U O P";
+    private int lastWheelTime = -1;
+
+    private final Worker worker = new Worker();
+    private final Application app;
 
     public SynthScreen() {
+        app = Application.getApplication(); // constructed on the event thread
         w = Display.getWidth();
         h = Display.getHeight();
         scope = new int[w];
@@ -58,6 +65,7 @@ public final class SynthScreen extends FullScreen {
         } catch (Throwable t) {
             small = Font.getDefault();
         }
+        worker.start();
     }
 
     // ------------------------------------------------------------------ drawing
@@ -126,10 +134,8 @@ public final class SynthScreen extends FullScreen {
         }
     }
 
-    private void buildScope() {
-        if (wav == null) {
-            return;
-        }
+    private static void buildScope(byte[] wav, int[] scope) {
+        int w = scope.length;
         int n = (wav.length - 44) / 2;
         for (int x = 0; x < w; x++) {
             int i0 = x * n / w;
@@ -155,24 +161,140 @@ public final class SynthScreen extends FullScreen {
 
     // ------------------------------------------------------------------ audio
 
+    /** Queue the last note with a snapshot of the current parameters. Returns at once. */
     private void trigger() {
-        try {
-            long t0 = System.currentTimeMillis();
-            wav = Synth.play(lastNote, p, hold);
-            int renderMs = (int) (System.currentTimeMillis() - t0);
-            buildScope();
-            long t1 = System.currentTimeMillis();
-            audio.play(wav, hold);
-            int startMs = (int) (System.currentTimeMillis() - t1);
-            msg = "render " + renderMs + "ms  start " + startMs + "ms  " + (wav.length / 1024) + "KB w" + Synth.workSamples(p, hold) / 1000 + "k";
-            if (audio.error() != null) {
-                msg = "AUDIO ERR " + audio.error();
-            }
-        } catch (Throwable t) {
-            wav = null;
-            msg = "ERR " + t;
-        }
+        int[] q = new int[Synth.NPARAMS];
+        System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
+        worker.request(Worker.PLAY, lastNote, q, hold);
+        msg = "render...";
         invalidate();
+    }
+
+    /** Stop the sound and drop any render that is queued or running. */
+    private void stopSound() {
+        worker.cancel();
+        audio.stop();
+    }
+
+    /** Called from the worker thread: hand results to the UI thread. */
+    private void publish(final byte[] newWav, final int[] newScope, final String newMsg) {
+        app.invokeLater(new Runnable() {
+            public void run() {
+                if (newWav != null) {
+                    wav = newWav;
+                    System.arraycopy(newScope, 0, scope, 0, scope.length);
+                }
+                msg = newMsg;
+                invalidate();
+            }
+        });
+    }
+
+    /**
+     * Background renderer. Holds only the latest request: notes pressed while a render
+     * is running replace each other, so the queue never grows and the newest note wins.
+     */
+    private final class Worker extends Thread {
+        static final int PLAY = 1;
+        static final int PROBE = 2;
+
+        private int kind;
+        private int note;
+        private int[] params;
+        private boolean loop;
+        private int gen;
+        private boolean quit;
+
+        synchronized void request(int k, int n, int[] q, boolean l) {
+            kind = k;
+            note = n;
+            params = q;
+            loop = l;
+            gen++;
+            notify();
+        }
+
+        synchronized void cancel() {
+            kind = 0;
+            gen++;
+        }
+
+        synchronized void shutdown() {
+            quit = true;
+            gen++;
+            notify();
+        }
+
+        /** True if no newer request or cancel arrived since generation g. */
+        private synchronized boolean current(int g) {
+            return g == gen && !quit;
+        }
+
+        public void run() {
+            while (true) {
+                int k;
+                int n;
+                int[] q;
+                boolean l;
+                int g;
+                synchronized (this) {
+                    while (kind == 0 && !quit) {
+                        try {
+                            wait();
+                        } catch (InterruptedException e) {
+                            // keep waiting
+                        }
+                    }
+                    if (quit) {
+                        return;
+                    }
+                    k = kind;
+                    n = note;
+                    q = params;
+                    l = loop;
+                    g = gen;
+                    kind = 0;
+                }
+                if (k == PROBE) {
+                    String r = probe();
+                    if (current(g)) {
+                        publish(null, null, r);
+                    }
+                } else {
+                    play(n, q, l, g);
+                }
+            }
+        }
+
+        private void play(int n, int[] q, boolean l, int g) {
+            try {
+                long t0 = System.currentTimeMillis();
+                byte[] out = Synth.play(n, q, l);
+                int renderMs = (int) (System.currentTimeMillis() - t0);
+                if (!current(g)) {
+                    return; // a newer note or a stop arrived while rendering
+                }
+                int[] sc = new int[scope.length];
+                buildScope(out, sc);
+                long t1 = System.currentTimeMillis();
+                String err;
+                synchronized (audio) {
+                    if (!current(g)) {
+                        return;
+                    }
+                    audio.play(out, l);
+                    err = audio.error();
+                }
+                int startMs = (int) (System.currentTimeMillis() - t1);
+                String m = "render " + renderMs + "ms  start " + startMs + "ms  " + (out.length / 1024) + "KB w" + Synth.workSamples(q, l) / 1000 + "k";
+                if (err != null) {
+                    m = "AUDIO ERR " + err;
+                }
+                publish(out, sc, m);
+            } catch (Throwable t) {
+                publish(null, null, "ERR " + t);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ input
@@ -194,7 +316,7 @@ public final class SynthScreen extends FullScreen {
     }
 
     /** On-device probe: free RAM, MIDI support, and render time of every engine (note C4, 700 ms). */
-    private void probe() {
+    private static String probe() {
         try {
             String[] ct = Manager.getSupportedContentTypes(null);
             boolean midi = false;
@@ -219,10 +341,10 @@ public final class SynthScreen extends FullScreen {
                 }
             }
             int tot = (int) (System.currentTimeMillis() - t0);
-            msg = "ram " + (Runtime.getRuntime().freeMemory() / 1024) + "K midi " + (midi ? "Y" : "N")
+            return "ram " + (Runtime.getRuntime().freeMemory() / 1024) + "K midi " + (midi ? "Y" : "N")
                     + " all " + tot + "ms max " + Synth.ENGINE_NAMES[worstE] + " " + worst;
         } catch (Throwable t) {
-            msg = "PROBE ERR " + t;
+            return "PROBE ERR " + t;
         }
     }
 
@@ -288,10 +410,11 @@ public final class SynthScreen extends FullScreen {
                 msg = Synth.PRESET_NAMES[preset];
                 break;
             case 'p':
-                probe();
+                worker.request(Worker.PROBE, 0, null, false);
+                msg = "probe...";
                 break;
             case 'q':
-                audio.stop();
+                stopSound();
                 hold = false;
                 msg = "STOP";
                 break;
@@ -300,7 +423,7 @@ public final class SynthScreen extends FullScreen {
                 if (hold) {
                     trigger();
                 } else {
-                    audio.stop();
+                    stopSound();
                 }
                 break;
             case '\n':
@@ -316,25 +439,57 @@ public final class SynthScreen extends FullScreen {
         return true;
     }
 
-    /** Trackwheel: roll = fine value change. */
-    protected boolean navigationMovement(int dx, int dy, int st, int time) {
-        if (dy < 0) {
-            change(1);
-            invalidate();
-        } else if (dy > 0) {
-            change(-1);
-            invalidate();
-        }
+    /**
+     * Wheel roll = fine value change. BBOS 4.1 (8700 series) only delivers trackwheelRoll /
+     * trackwheelClick; navigationMovement / navigationClick exist from API 4.2.0. Both pairs are
+     * handled; declared public so they compile whether the JDE declares them public or protected.
+     */
+    public boolean trackwheelRoll(int amount, int st, int time) {
+        wheel(-amount, time);
         return true;
+    }
+
+    public boolean trackwheelClick(int st, int time) {
+        wheelClick(time);
+        return true;
+    }
+
+    protected boolean navigationMovement(int dx, int dy, int st, int time) {
+        wheel(-dy, time);
+        return true;
+    }
+
+    protected boolean navigationClick(int st, int time) {
+        wheelClick(time);
+        return true;
+    }
+
+    /** Some OS versions may deliver the same event through both APIs: skip the duplicate. */
+    private boolean duplicate(int time) {
+        if (time != 0 && time == lastWheelTime) {
+            return true;
+        }
+        lastWheelTime = time;
+        return false;
+    }
+
+    private void wheel(int delta, int time) {
+        if (delta == 0 || duplicate(time)) {
+            return;
+        }
+        change(delta > 0 ? 1 : -1);
+        invalidate();
     }
 
     /** Wheel click: play last note again. */
-    protected boolean navigationClick(int st, int time) {
-        trigger();
-        return true;
+    private void wheelClick(int time) {
+        if (!duplicate(time)) {
+            trigger();
+        }
     }
 
     public boolean onClose() {
+        worker.shutdown();
         audio.stop();
         System.exit(0);
         return true;

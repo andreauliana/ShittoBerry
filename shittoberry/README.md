@@ -75,3 +75,5 @@ Servono `javac` 8+ e `python3` con `numpy`.
 - HOLD in loop senza click; **P** = probe sul telefono (RAM, MIDI, tempo di render)
 - Lista parametri scorrevole (C/V)
 - v1.1: parametro BITS (16/14/12/10/8 bit), i preset R* partono a 12 bit
+- Render e avvio del Player su un thread separato: la tastiera non si blocca più durante i suoni lunghi; se premi più note durante un render vince l'ultima, `Q` annulla anche il render in corso
+- Rotella: gestita con `trackwheelRoll`/`trackwheelClick` (le sole API presenti su BBOS 4.1) oltre a `navigationMovement`/`navigationClick` (4.2+)
