@@ -1,0 +1,879 @@
+package sg;
+
+import java.util.Random;
+
+/**
+ * Integer-only sound engine for BlackBerry 8700 series (PXA901 312 MHz, 16 MB RAM, BBOS 4.x).
+ *
+ * - No floats in the render loop (soft-float is very slow on this CPU).
+ * - One shared 256-point sine table; every wavetable is derived from it at start-up.
+ * - No net.rim / javax.microedition dependencies: runs unchanged on a desktop JVM for tests.
+ * - Output: complete WAV file (mono, 16 bit, RATE Hz) in one byte[].
+ * - Java 1.3-style syntax only (no generics, autoboxing, foreach).
+ */
+public final class Synth {
+
+    public static final int RATE = 16000; // 16 kHz is in the documented WAV rate list (8/16/22.05/32/44.1/48); 11.025 is not
+
+    // ---- engines ----
+    public static final int E_SINE = 0;
+    public static final int E_SQUARE = 1;
+    public static final int E_SAW = 2;
+    public static final int E_TRI = 3;
+    public static final int E_NOISE = 4;
+    public static final int E_FM = 5;
+    public static final int E_SUPER = 6;
+    public static final int E_PLUCK = 7;
+    public static final int E_ORGAN = 8;
+    public static final int E_WTAB = 9;
+    public static final int E_BELL = 10;
+    public static final int E_DRONE = 11;
+    public static final int E_ZAP = 12;
+    public static final int ENGINES = 13;
+    public static final String[] ENGINE_NAMES = {
+        "SINE", "PULSE", "SAW", "TRI", "NOISE", "FM", "SUPER", "PLUCK",
+        "ORGAN", "WTAB", "BELL", "DRONE", "ZAP"
+    };
+
+    // ---- parameters ----
+    public static final int P_ENGINE = 0;
+    public static final int P_TIMBRE = 1;   // sine/tri: wavefold | pulse: width | saw: sub osc | noise: pitch hold
+                                            // fm/bell: mod index | super: unison mix | pluck: brightness
+                                            // organ: harmonic spread | wtab: table morph | drone: fold | zap: sweep depth
+    public static final int P_COLOR = 2;    // fm: ratio 1-8 | bell: inharmonic ratio | super/organ/wtab/drone: detune
+                                            // pluck: sustain | noise: >=50 periodic | zap: <50 down, >=50 up
+    public static final int P_LENGTH = 3;   // 100 ms .. 4.1 s
+    public static final int P_ATTACK = 4;   // 0 .. 500 ms (quadratic)
+    public static final int P_DECAY = 5;    // 0 = percussive, 100 = sustained
+    public static final int P_CUTOFF = 6;   // 2-pole lowpass, closes along the envelope; 100 = bypass
+    public static final int P_CRUSH = 7;    // bit + sample-rate reduction
+    public static final int P_DRIVE = 8;    // soft saturation
+    public static final int P_LFO_RATE = 9; // 0.05 .. 12.5 Hz
+    public static final int P_LFO_DEPTH = 10;
+    public static final int P_LFO_DEST = 11;
+    public static final int P_PLAY = 12;    // NOTE / CHORD / ARP x4
+    public static final int P_SCALE = 13;
+    public static final int P_STEP = 14;    // arp step 60 .. 500 ms
+    public static final int P_BITS = 15;    // output resolution: 16 / 14 / 12 / 10 / 8 bit
+    public static final int NPARAMS = 16;
+
+    public static final String[] PARAM_NAMES = {
+        "ENGINE", "TIMBRE", "COLOR", "LENGTH", "ATTACK", "DECAY", "CUTOFF", "CRUSH", "DRIVE",
+        "LFO RATE", "LFO DEPTH", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS"
+    };
+    public static final int[] PARAM_MAX = {
+        ENGINES - 1, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4, 5, 7, 100, 4
+    };
+    public static final String[] LFO_DEST_NAMES = {"OFF", "PITCH", "CUTOFF", "AMP", "TIMBRE"};
+    public static final String[] PLAY_NAMES = {"NOTE", "CHORD", "ARP UP", "ARP DOWN", "ARP UPDN", "ARP RND"};
+    public static final String[] SCALE_NAMES = {
+        "MAJOR", "MINOR", "PENTA", "MIN PENT", "DORIAN", "LYDIAN", "WHOLE", "HIRAJOSHI"
+    };
+    private static final int[][] SCALES = {
+        {0, 2, 4, 5, 7, 9, 11},
+        {0, 2, 3, 5, 7, 8, 10},
+        {0, 2, 4, 7, 9},
+        {0, 3, 5, 7, 10},
+        {0, 2, 3, 5, 7, 9, 10},
+        {0, 2, 4, 6, 7, 9, 11},
+        {0, 2, 4, 6, 8, 10},
+        {0, 2, 3, 7, 8}
+    };
+
+    // ---- presets: ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP ----
+    public static final String[] PRESET_NAMES = {
+        "INIT",
+        "D TANPURA", "D DEEP OM", "D SUB TIDE",
+        "A GLASS", "A SLOW AIR", "A FOG PAD",
+        "M BOWL", "M CHIME", "M BREATH", "M LOTUS",
+        "X PLUCKS", "X NEON SAW", "X GLASS ARP", "X RANDOM",
+        "R LASER", "R CHIP LEAD", "R VHS PAD", "R CASSETTE", "R FM BASS",
+        "I HUM", "I STATIC", "I SONAR", "I CHOIR", "I TAPE ORGAN"
+    };
+    public static final int PRESET_MAX = PRESET_NAMES.length - 1;
+    private static final int[][] PRESETS = {
+        {6, 60, 40, 15, 2, 50, 70, 0, 10, 0, 0, 0, 0, 0, 30},          // INIT
+        {11, 35, 30, 100, 30, 100, 55, 0, 0, 12, 25, 3, 0, 0, 30},     // D TANPURA
+        {0, 40, 0, 100, 40, 100, 40, 0, 15, 8, 40, 4, 0, 0, 30},       // D DEEP OM
+        {3, 20, 0, 100, 35, 100, 30, 0, 0, 5, 70, 2, 0, 0, 30},        // D SUB TIDE
+        {9, 85, 35, 100, 55, 100, 75, 0, 0, 10, 45, 4, 0, 0, 30},      // A GLASS
+        {9, 30, 60, 100, 60, 100, 55, 0, 0, 15, 30, 1, 0, 0, 30},      // A SLOW AIR
+        {6, 80, 55, 100, 50, 100, 35, 0, 5, 9, 50, 2, 0, 0, 30},       // A FOG PAD
+        {10, 25, 30, 100, 0, 20, 100, 0, 0, 0, 0, 0, 0, 0, 30},        // M BOWL
+        {10, 45, 55, 55, 0, 10, 100, 0, 0, 0, 0, 0, 0, 0, 30},         // M CHIME
+        {8, 25, 40, 100, 55, 100, 60, 0, 0, 11, 55, 3, 0, 0, 30},      // M BREATH
+        {7, 60, 85, 30, 0, 100, 100, 0, 0, 0, 0, 0, 2, 6, 20},         // M LOTUS (arp, whole tone)
+        {7, 55, 70, 40, 0, 100, 100, 0, 0, 0, 0, 0, 2, 2, 20},         // X PLUCKS (arp, penta)
+        {2, 40, 0, 20, 0, 20, 45, 0, 10, 0, 0, 0, 4, 1, 15},           // X NEON SAW
+        {10, 30, 55, 50, 0, 15, 100, 0, 0, 0, 0, 0, 2, 7, 35},         // X GLASS ARP
+        {5, 45, 25, 25, 0, 25, 70, 0, 0, 0, 0, 0, 5, 4, 18},           // X RANDOM
+        {12, 70, 20, 8, 0, 0, 100, 20, 20, 0, 0, 0, 0, 0, 30},         // R LASER
+        {1, 35, 0, 20, 0, 60, 100, 35, 0, 55, 20, 1, 0, 0, 30},        // R CHIP LEAD
+        {6, 70, 70, 100, 40, 100, 45, 25, 15, 14, 35, 1, 0, 0, 30},    // R VHS PAD
+        {9, 55, 45, 70, 25, 90, 50, 45, 10, 18, 25, 1, 0, 0, 30},      // R CASSETTE
+        {5, 35, 14, 12, 0, 10, 60, 0, 25, 0, 0, 0, 0, 0, 30},          // R FM BASS
+        {11, 15, 55, 100, 20, 100, 35, 0, 0, 6, 60, 2, 0, 0, 30},      // I HUM
+        {4, 40, 20, 100, 15, 100, 30, 20, 0, 7, 60, 2, 0, 0, 30},      // I STATIC
+        {0, 0, 0, 40, 0, 5, 100, 0, 0, 0, 0, 0, 0, 0, 30},             // I SONAR
+        {9, 15, 50, 70, 50, 100, 65, 0, 0, 9, 40, 4, 1, 6, 30},        // I CHOIR (chord, whole tone)
+        {8, 60, 70, 100, 30, 100, 50, 15, 10, 4, 55, 2, 0, 0, 30}      // I TAPE ORGAN
+    };
+
+    public static final int MIN_NOTE = 12;
+    public static final int MAX_NOTE = 108;
+
+    private static final int[] SIN = new int[256];
+    private static final int[][] WT = new int[8][256];
+    // C4..B4 in 1/100 Hz
+    private static final int[] BASE = {
+        26163, 27718, 29366, 31113, 32963, 34923,
+        36999, 39200, 41530, 44000, 46616, 49388
+    };
+    // bell modulator ratios, Q8: 1, 1.41, 2, 2.76, 3.5, 4.07, 5.4, 7
+    private static final int[] BELL_RATIO = {256, 362, 512, 707, 896, 1042, 1382, 1792};
+    private static final String[] NOTE_NAMES = {
+        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"
+    };
+
+    static {
+        for (int i = 0; i < 256; i++) {
+            SIN[i] = (int) (Math.sin(i * 2.0 * Math.PI / 256.0) * 32767.0);
+        }
+        // wavetables: sine, hollow, saw, square, vowel AH, vowel OO, bell-ish, glass/choir
+        int[][] rec = {
+            {1, 100},
+            {1, 100, 3, 60, 5, 40, 7, 25},
+            {1, 100, 2, 50, 3, 33, 4, 25, 5, 20, 6, 16, 7, 14, 8, 12, 9, 11, 10, 10},
+            {1, 100, 3, 33, 5, 20, 7, 14, 9, 11, 11, 9},
+            {1, 60, 2, 45, 3, 30, 4, 40, 5, 80, 6, 90, 7, 60, 8, 35, 9, 15, 10, 10},
+            {1, 100, 2, 70, 3, 25, 4, 8, 5, 3},
+            {1, 100, 3, 70, 5, 55, 6, 20, 7, 45, 9, 30},
+            {1, 40, 2, 30, 4, 100, 5, 80, 7, 60, 9, 45, 11, 25}
+        };
+        for (int t = 0; t < 8; t++) {
+            int[] tab = WT[t];
+            for (int k = 0; k < rec[t].length; k += 2) {
+                int h = rec[t][k];
+                int amp = rec[t][k + 1];
+                for (int i = 0; i < 256; i++) {
+                    tab[i] += SIN[(i * h) & 255] / 100 * amp;
+                }
+            }
+            int pk = 1;
+            for (int i = 0; i < 256; i++) {
+                int a = (tab[i] < 0) ? -tab[i] : tab[i];
+                if (a > pk) {
+                    pk = a;
+                }
+            }
+            for (int i = 0; i < 256; i++) {
+                tab[i] = (int) ((long) tab[i] * 30000L / pk);
+            }
+        }
+    }
+
+    private Synth() {
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    public static int[] defaults() {
+        int[] p = new int[NPARAMS];
+        loadPreset(p, 0);
+        return p;
+    }
+
+    public static void loadPreset(int[] p, int idx) {
+        System.arraycopy(PRESETS[idx], 0, p, 0, NPARAMS - 1);
+        // retro-futuro presets get the 12-bit sampler grit, everything else stays 16-bit
+        p[P_BITS] = PRESET_NAMES[idx].startsWith("R ") ? 2 : 0;
+    }
+
+    private static int rnd(Random r, int lo, int hi) {
+        int v = (r.nextInt() >>> 1) % (hi - lo + 1);
+        return lo + v;
+    }
+
+    public static void randomize(int[] p, Random r) {
+        p[P_ENGINE] = rnd(r, 0, ENGINES - 1);
+        p[P_TIMBRE] = rnd(r, 0, 100);
+        p[P_COLOR] = rnd(r, 0, 100);
+        p[P_LENGTH] = rnd(r, 6, 40);
+        p[P_ATTACK] = rnd(r, 0, 30);
+        p[P_DECAY] = rnd(r, 0, 100);
+        p[P_CUTOFF] = rnd(r, 25, 100);
+        p[P_CRUSH] = (rnd(r, 0, 3) == 0) ? rnd(r, 10, 100) : 0;
+        p[P_DRIVE] = (rnd(r, 0, 2) == 0) ? rnd(r, 10, 100) : 0;
+        p[P_LFO_RATE] = rnd(r, 0, 60);
+        p[P_LFO_DEPTH] = rnd(r, 0, 60);
+        p[P_LFO_DEST] = rnd(r, 0, 4);
+        p[P_PLAY] = (rnd(r, 0, 4) == 0) ? rnd(r, 1, 5) : 0;
+        p[P_SCALE] = rnd(r, 0, 7);
+        p[P_STEP] = rnd(r, 10, 60);
+        p[P_BITS] = (rnd(r, 0, 3) == 0) ? rnd(r, 1, 3) : 0;
+    }
+
+    public static int lengthMs(int[] p) {
+        return 100 + p[P_LENGTH] * 40;
+    }
+
+    public static int attackMs(int[] p) {
+        return p[P_ATTACK] * p[P_ATTACK] / 20;
+    }
+
+    public static int stepMs(int[] p) {
+        return 60 + p[P_STEP] * 44 / 10;
+    }
+
+    public static String valueText(int[] p, int i) {
+        switch (i) {
+            case P_ENGINE:
+                return ENGINE_NAMES[p[i]];
+            case P_LENGTH:
+                return lengthMs(p) + "ms";
+            case P_ATTACK:
+                return attackMs(p) + "ms";
+            case P_LFO_DEST:
+                return LFO_DEST_NAMES[p[i]];
+            case P_PLAY:
+                return PLAY_NAMES[p[i]];
+            case P_SCALE:
+                return SCALE_NAMES[p[i]];
+            case P_STEP:
+                return stepMs(p) + "ms";
+            case P_BITS:
+                return (16 - 2 * p[i]) + " bit";
+            default:
+                return String.valueOf(p[i]);
+        }
+    }
+
+    public static String noteName(int note) {
+        return NOTE_NAMES[note % 12] + (note / 12 - 1);
+    }
+
+    /** MIDI note -> frequency in 1/100 Hz (integer). */
+    public static int freq100(int note) {
+        int o = note / 12 - 5;
+        int f = BASE[note % 12];
+        return (o >= 0) ? (f << o) : (f >> (-o));
+    }
+
+    private static int clampNote(int n) {
+        if (n < MIN_NOTE) {
+            return MIN_NOTE;
+        }
+        if (n > MAX_NOTE) {
+            return MAX_NOTE;
+        }
+        return n;
+    }
+
+    private static int semi(int scale, int degree) {
+        int[] sc = SCALES[scale];
+        return sc[degree % sc.length] + 12 * (degree / sc.length);
+    }
+
+    private static int sine(int ph) {
+        int i = ph >>> 24;
+        int f = (ph >>> 16) & 255;
+        int a = SIN[i];
+        int b = SIN[(i + 1) & 255];
+        return a + (((b - a) * f) >> 8);
+    }
+
+    private static int wt(int[] t, int ph) {
+        int i = ph >>> 24;
+        int f = (ph >>> 16) & 255;
+        int a = t[i];
+        int b = t[(i + 1) & 255];
+        return a + (((b - a) * f) >> 8);
+    }
+
+    /** Wavetable morph: pos 0..100 crosses the 8 tables. */
+    private static int morph(int ph, int pos) {
+        int m = pos * 1791 / 100;
+        int ti = m >> 8;
+        int mf = m & 255;
+        int a = wt(WT[ti], ph);
+        int b = wt(WT[ti + 1], ph);
+        return a + (((b - a) * mf) >> 8);
+    }
+
+    /** Triangle-style wavefolder, v in +-32768, gain 1x..4x. */
+    private static int fold(int v, int timbre) {
+        if (timbre == 0) {
+            return v;
+        }
+        v = v * (100 + timbre * 3) / 100;
+        int m = (v + 32768) & 0x1FFFF;
+        if (m > 65535) {
+            m = 131071 - m;
+        }
+        return m - 32768;
+    }
+
+    /** Phase increment with LFO vibrato (vq = lfo * depth, 0 = off). */
+    private static int adj(int inc, int vq) {
+        return (vq == 0) ? inc : inc + (int) (((long) inc * vq) >> 26);
+    }
+
+    private static int xorshift(int x) {
+        x ^= x << 13;
+        x ^= x >>> 17;
+        x ^= x << 5;
+        return x;
+    }
+
+    private static void put32(byte[] b, int off, int v) {
+        b[off] = (byte) v;
+        b[off + 1] = (byte) (v >> 8);
+        b[off + 2] = (byte) (v >> 16);
+        b[off + 3] = (byte) (v >> 24);
+    }
+
+    private static void put16(byte[] b, int off, int v) {
+        b[off] = (byte) v;
+        b[off + 1] = (byte) (v >> 8);
+    }
+
+    private static void putTag(byte[] b, int off, String s) {
+        for (int i = 0; i < 4; i++) {
+            b[off + i] = (byte) s.charAt(i);
+        }
+    }
+
+    private static int sat(int s) {
+        if (s > 32767) {
+            return 32767;
+        }
+        if (s < -32767) {
+            return -32767;
+        }
+        return s;
+    }
+
+    // ------------------------------------------------------------------ layout / cost
+
+    private static int arpNoteLen(int[] p) {
+        int len = RATE * lengthMs(p) / 1000;
+        int step = RATE * stepMs(p) / 1000;
+        int nl = len;
+        if (nl > 3 * step) {
+            nl = 3 * step;
+        }
+        if (nl < 1102) {
+            nl = 1102;
+        }
+        return nl;
+    }
+
+    /** Number of samples in the finished sound. */
+    public static int totalSamples(int[] p, boolean loop) {
+        int len = RATE * lengthMs(p) / 1000;
+        if (p[P_PLAY] < 2) {
+            return len;
+        }
+        int step = RATE * stepMs(p) / 1000;
+        return loop ? 8 * step : 7 * step + arpNoteLen(p);
+    }
+
+    /** Samples actually synthesised (voices x length, incl. loop crossfade): the CPU cost. */
+    public static int workSamples(int[] p, boolean loop) {
+        int len = RATE * lengthMs(p) / 1000;
+        int one = loop ? len + len / 4 : len;
+        if (p[P_PLAY] == 0) {
+            return one;
+        }
+        if (p[P_PLAY] == 1) {
+            return 3 * one;
+        }
+        return 8 * arpNoteLen(p);
+    }
+
+    // ------------------------------------------------------------------ public render API
+
+    /** Renders one event (note, chord or arp pattern) as a complete WAV file. */
+    public static byte[] play(int note, int[] p, boolean loop) {
+        return toWav(renderPcm(clampNote(note), p, loop));
+    }
+
+    /** Single non-looped render. */
+    public static byte[] render(int note, int[] p) {
+        return play(note, p, false);
+    }
+
+    private static byte[] toWav(short[] pcm) {
+        int n = pcm.length;
+        byte[] out = new byte[44 + n * 2];
+        putTag(out, 0, "RIFF");
+        put32(out, 4, 36 + n * 2);
+        putTag(out, 8, "WAVE");
+        putTag(out, 12, "fmt ");
+        put32(out, 16, 16);
+        put16(out, 20, 1);
+        put16(out, 22, 1);
+        put32(out, 24, RATE);
+        put32(out, 28, RATE * 2);
+        put16(out, 32, 2);
+        put16(out, 34, 16);
+        putTag(out, 36, "data");
+        put32(out, 40, n * 2);
+        for (int i = 0; i < n; i++) {
+            int o = 44 + i * 2;
+            out[o] = (byte) pcm[i];
+            out[o + 1] = (byte) (pcm[i] >> 8);
+        }
+        return out;
+    }
+
+    private static short[] renderPcm(int note, int[] p, boolean loop) {
+        int len = RATE * lengthMs(p) / 1000;
+        int mode = p[P_PLAY];
+        if (mode == 0) {
+            return voice(note, p, len, loop);
+        }
+        if (mode == 1) {
+            short[] a = voice(note, p, len, loop);
+            short[] b = voice(clampNote(note + semi(p[P_SCALE], 2)), p, len, loop);
+            short[] c = voice(clampNote(note + semi(p[P_SCALE], 4)), p, len, loop);
+            for (int i = 0; i < len; i++) {
+                a[i] = (short) sat(((a[i] + b[i] + c[i]) * 11) >> 5);
+            }
+            return a;
+        }
+        // arpeggio of 8 steps; note tails overlap and (in loop mode) wrap around
+        int step = RATE * stepMs(p) / 1000;
+        int nl = arpNoteLen(p);
+        int total = totalSamples(p, loop);
+        int[] seq = arpSeq(mode, note);
+        int[] mix = new int[total];
+        for (int k = 0; k < 8; k++) {
+            short[] v = voice(clampNote(note + semi(p[P_SCALE], seq[k])), p, nl, false);
+            int off = k * step;
+            for (int i = 0; i < nl; i++) {
+                int pos = off + i;
+                if (pos >= total) {
+                    if (!loop) {
+                        break;
+                    }
+                    pos %= total;
+                }
+                mix[pos] += v[i];
+            }
+        }
+        short[] out = new short[total];
+        for (int i = 0; i < total; i++) {
+            out[i] = (short) sat((mix[i] * 3) >> 2);
+        }
+        return out;
+    }
+
+    private static int[] arpSeq(int mode, int seed) {
+        int[] s = new int[8];
+        int rng = 0x2545F491 + seed * 7919;
+        for (int k = 0; k < 8; k++) {
+            switch (mode) {
+                case 2:
+                    s[k] = k;
+                    break;
+                case 3:
+                    s[k] = 7 - k;
+                    break;
+                case 4:
+                    s[k] = (k <= 4) ? k : 8 - k;
+                    break;
+                default:
+                    rng = xorshift(rng);
+                    s[k] = (rng >>> 16) % 8;
+                    break;
+            }
+        }
+        return s;
+    }
+
+    /** One voice; in loop mode the tail is crossfaded into the head so HOLD loops seamlessly. */
+    private static short[] voice(int note, int[] p, int len, boolean loop) {
+        if (!loop) {
+            short[] o = new short[len];
+            synth(note, p, len, false, o);
+            return o;
+        }
+        int xf = len / 4;
+        short[] raw = new short[len + xf];
+        synth(note, p, len + xf, true, raw);
+        for (int i = 0; i < xf; i++) {
+            int w = i * 32767 / xf;
+            raw[i] = (short) ((raw[len + i] * (32767 - w) + raw[i] * w) >> 15);
+        }
+        short[] o = new short[len];
+        System.arraycopy(raw, 0, o, 0, len);
+        return o;
+    }
+
+    // ------------------------------------------------------------------ the oscillator core
+
+    private static void synth(int note, int[] p, int n, boolean loop, short[] out) {
+        final int eng = p[P_ENGINE];
+        final int timbre = p[P_TIMBRE];
+        final int color = p[P_COLOR];
+        final int decay = p[P_DECAY];
+        final int cutoff = p[P_CUTOFF];
+        final int crush = p[P_CRUSH];
+        final int drive = p[P_DRIVE];
+        final int lfoDepth = p[P_LFO_DEPTH];
+        final int lfoDest = (lfoDepth == 0) ? 0 : p[P_LFO_DEST];
+
+        int atk = (int) ((long) RATE * attackMs(p) / 1000);
+        if (atk < 30) {
+            atk = 30;
+        }
+        if (atk > n / 2) {
+            atk = n / 2;
+        }
+
+        final int f100 = freq100(note);
+        final int inc = (int) (((long) f100 << 32) / (RATE * 100L));
+
+        final int lfoHz100 = 5 + p[P_LFO_RATE] * p[P_LFO_RATE] / 8;
+        final int lfoInc = (int) (((long) lfoHz100 << 32) / (RATE * 100L));
+        int lfoPh = 0;
+
+        // ---- per-engine setup
+        int ph = 0;
+        int ph2 = 0;
+        int ph3 = 0;
+        int ph4 = 0;
+        int inc2 = 0;
+        int inc3 = 0;
+        int hi = 30000;
+        int lo = -30000;
+        int thr = 128;
+        int rng = 0x1234567;
+        int held = 0;
+        int holdCnt = 0;
+        int holdLen = 1;
+        int[] buf = null;
+        int bi = 0;
+        int bn = 0;
+        int ksGain = 0;
+        boolean periodic = false;
+
+        switch (eng) {
+            case E_SQUARE:
+                thr = 128 - timbre * 108 / 100;
+                lo = -(30000 * thr) / (256 - thr);
+                break;
+            case E_NOISE:
+                if (timbre > 0) {
+                    holdLen = (RATE * 100 / f100) * timbre / 100;
+                    if (holdLen < 1) {
+                        holdLen = 1;
+                    }
+                }
+                if (color >= 50) {
+                    periodic = true;
+                    buf = new int[127];
+                    for (int j = 0; j < 127; j++) {
+                        rng = xorshift(rng);
+                        buf[j] = (rng >>> 16) - 32768;
+                    }
+                }
+                break;
+            case E_FM:
+                inc2 = inc * (1 + color * 7 / 100);
+                break;
+            case E_BELL:
+                inc2 = (int) (((long) inc * BELL_RATIO[color * 7 / 100]) >> 8);
+                break;
+            case E_SUPER: {
+                int det = (int) (((long) inc * color * 29) / 100000L);
+                inc2 = inc + det;
+                inc3 = inc - det;
+                ph2 = 0x55555555;
+                ph3 = 0xAAAAAAAA;
+                break;
+            }
+            case E_ORGAN:
+            case E_WTAB:
+                inc2 = inc + (int) (((long) inc * color * 17) / 100000L);
+                ph2 = 0x40000000;
+                break;
+            case E_DRONE:
+                inc2 = inc + (int) (((long) inc * color * 8) / 100000L);
+                inc3 = (int) (((long) inc * 3) >> 1);
+                ph2 = 0x30000000;
+                break;
+            case E_PLUCK: {
+                // loop averages sample i with i+1, so the real period is bn - 0.5 samples
+                bn = RATE * 100 / f100 + 1;
+                if (bn < 2) {
+                    bn = 2;
+                }
+                if (bn > 2048) {
+                    bn = 2048;
+                }
+                buf = new int[bn];
+                int k = 32 + timbre * 223 / 100;
+                int y = 0;
+                for (int j = 0; j < bn; j++) {
+                    rng = xorshift(rng);
+                    int x = (rng >>> 16) - 32768;
+                    x = x * 3 / 4;
+                    y += ((x - y) * k) >> 8;
+                    buf[j] = y;
+                }
+                // zero-mean (the averaging loop passes DC forever) and normalise the level
+                long sum = 0;
+                for (int j = 0; j < bn; j++) {
+                    sum += buf[j];
+                }
+                int mean = (int) (sum / bn);
+                int pk = 1;
+                for (int j = 0; j < bn; j++) {
+                    buf[j] -= mean;
+                    int av = (buf[j] < 0) ? -buf[j] : buf[j];
+                    if (av > pk) {
+                        pk = av;
+                    }
+                }
+                for (int j = 0; j < bn; j++) {
+                    buf[j] = buf[j] * 30000 / pk;
+                }
+                ksGain = 32400 + color * 3;
+                break;
+            }
+            default:
+                break;
+        }
+
+        // ---- filter / envelope setup
+        final boolean useLp = cutoff < 100 || lfoDest == 2;
+        final int kBase = 4 + cutoff * cutoff * 251 / 10000;
+        int y1 = 0;
+        int y2 = 0;
+        final int crushShift = crush * 12 / 100;
+        final int crushHold = 1 + crush / 25;
+        int cHeld = 0;
+        int cCnt = 0;
+        final int driveGain = 256 + drive * 12;
+        final int bitShift = p[P_BITS] * 2;
+        final int bitHalf = (bitShift == 0) ? 0 : (1 << (bitShift - 1));
+
+        int rAcc = 32768 << 8;
+        final int rStep = rAcc / n;
+
+        for (int i = 0; i < n; i++) {
+            // ---- envelope (constant in loop mode)
+            int r = rAcc >> 8;
+            rAcc -= rStep;
+            int env;
+            if (loop) {
+                env = 32767;
+            } else {
+                int r2 = (r * r) >> 15;
+                int r3 = (r2 * r) >> 15;
+                int shape = (r3 * (100 - decay) + 32767 * decay) / 100;
+                int rem = n - i;
+                if (rem < 110) {
+                    shape = shape * rem / 110;
+                }
+                int att = (i < atk) ? (i * 32767 / atk) : 32767;
+                env = (shape * att) >> 15;
+            }
+
+            // ---- LFO (triangle, +-32767)
+            int lfo = 0;
+            int vq = 0;
+            int tim = timbre;
+            if (lfoDest != 0) {
+                lfoPh += lfoInc;
+                int x = lfoPh >>> 16;
+                lfo = (x < 32768) ? (x * 2 - 32768) : (98303 - x * 2);
+                if (lfoDest == 1) {
+                    vq = lfo * lfoDepth;
+                } else if (lfoDest == 4) {
+                    tim = timbre + ((lfo * lfoDepth) >> 16);
+                    if (tim < 0) {
+                        tim = 0;
+                    } else if (tim > 100) {
+                        tim = 100;
+                    }
+                }
+            }
+
+            // ---- oscillator
+            int incNow = inc;
+            int s;
+            switch (eng) {
+                case E_SINE:
+                    s = fold(sine(ph), tim);
+                    break;
+                case E_SQUARE:
+                    s = ((ph >>> 24) < thr) ? hi : lo;
+                    break;
+                case E_SAW: {
+                    s = (ph >>> 16) - 32768;
+                    if (tim > 0) {
+                        int sub = (ph4 < 0) ? -22000 : 22000;
+                        s = (s * 100 + sub * tim) / (100 + tim);
+                        ph4 += adj(inc >> 1, vq);
+                    }
+                    break;
+                }
+                case E_TRI: {
+                    int x = ph >>> 16;
+                    int t = (x < 32768) ? (x * 2 - 32768) : (98303 - x * 2);
+                    s = fold(t, tim);
+                    break;
+                }
+                case E_NOISE:
+                    if (holdCnt <= 0) {
+                        if (periodic) {
+                            held = buf[bi];
+                            bi++;
+                            if (bi >= 127) {
+                                bi = 0;
+                            }
+                        } else {
+                            rng = xorshift(rng);
+                            held = (rng >>> 16) - 32768;
+                        }
+                        holdCnt = holdLen;
+                    }
+                    holdCnt--;
+                    s = held;
+                    break;
+                case E_FM: {
+                    int m = sine(ph2);
+                    int beta = tim * 830;
+                    beta = (int) (((long) beta * (16384 + (env >> 1))) >> 15);
+                    int off = (int) ((long) m * beta * 2);
+                    s = sine(ph + off);
+                    ph2 += adj(inc2, vq);
+                    break;
+                }
+                case E_BELL: {
+                    int m = sine(ph2);
+                    int beta = (int) (((long) tim * 830 * env) >> 15);
+                    int off = (int) ((long) m * beta * 2);
+                    s = sine(ph + off);
+                    ph2 += adj(inc2, vq);
+                    break;
+                }
+                case E_SUPER: {
+                    int a = (ph >>> 16) - 32768;
+                    int b = (ph2 >>> 16) - 32768;
+                    int c = (ph3 >>> 16) - 32768;
+                    s = (a * 100 + (b + c) * tim) / (100 + 2 * tim);
+                    ph2 += adj(inc2, vq);
+                    ph3 += adj(inc3, vq);
+                    break;
+                }
+                case E_ORGAN: {
+                    int w2 = tim;
+                    int w3 = tim * tim / 100;
+                    int w4 = w3 * tim / 100;
+                    int w6 = w4 * tim / 100;
+                    s = (sine(ph) * 100 + sine(ph << 1) * w2 + sine(ph * 3) * w3
+                            + sine(ph << 2) * w4 + sine(ph * 6) * w6) / (100 + w2 + w3 + w4 + w6);
+                    if (color > 0) {
+                        int c2 = (sine(ph2) + sine(ph2 << 1)) >> 1;
+                        s = (s * 100 + c2 * color) / (100 + color);
+                        ph2 += adj(inc2, vq);
+                    }
+                    break;
+                }
+                case E_WTAB: {
+                    s = morph(ph, tim);
+                    if (color > 0) {
+                        s = (s * 100 + morph(ph2, tim) * color) / (100 + color);
+                        ph2 += adj(inc2, vq);
+                    }
+                    break;
+                }
+                case E_DRONE: {
+                    int a = fold(sine(ph), tim);
+                    int b = fold(sine(ph2), tim);
+                    int fifth = sine(ph3);
+                    int sub = sine(ph4);
+                    s = (a * 80 + b * 80 + fifth * 44 + sub * 52) >> 8;
+                    ph2 += adj(inc2, vq);
+                    ph3 += adj(inc3, vq);
+                    ph4 += adj(inc >> 1, vq);
+                    break;
+                }
+                case E_PLUCK: {
+                    int nx = bi + 1;
+                    if (nx >= bn) {
+                        nx = 0;
+                    }
+                    s = buf[bi];
+                    buf[bi] = (int) (((long) (s + buf[nx]) * ksGain) >> 16);
+                    bi = nx;
+                    break;
+                }
+                case E_ZAP: {
+                    int rr = (color < 50) ? r : (32768 - r);
+                    int sweep = (tim * 8 * rr) >> 15;
+                    incNow = inc + (int) (((long) inc * sweep) >> 8);
+                    s = ((ph >>> 24) < 64) ? 30000 : -10000;
+                    break;
+                }
+                default:
+                    s = 0;
+                    break;
+            }
+            ph += adj(incNow, vq);
+
+            // ---- amplitude, tremolo, headroom
+            s = (s * env) >> 15;
+            if (lfoDest == 3) {
+                int g = 32767 - ((((lfo + 32767) >> 1) * lfoDepth) / 100);
+                s = (s * g) >> 15;
+            }
+            s = (s * 26000) >> 15;
+
+            // ---- lowpass that closes with the envelope
+            if (useLp) {
+                int kk = kBase;
+                if (lfoDest == 2) {
+                    kk += (lfo * lfoDepth * 120) >> 22;
+                }
+                int k = 3 + (((kk - 3) * (16384 + (env >> 1))) >> 15);
+                if (k < 2) {
+                    k = 2;
+                } else if (k > 255) {
+                    k = 255;
+                }
+                y1 += ((s - y1) * k) >> 8;
+                y2 += ((y1 - y2) * k) >> 8;
+                s = y2;
+            }
+
+            // ---- drive (cubic soft clip)
+            if (drive > 0) {
+                s = sat((s * driveGain) >> 8);
+                s = s - ((((s * s) >> 15) * s) >> 15) / 3;
+                s = s * 3 / 2;
+            }
+
+            // ---- bit / rate crush
+            if (crush > 0) {
+                if (cCnt <= 0) {
+                    cHeld = s;
+                    cCnt = crushHold;
+                }
+                cCnt--;
+                s = (cHeld >> crushShift) << crushShift;
+            }
+
+            if (bitShift > 0) {
+                s = sat(s);
+                s = ((s + bitHalf) >> bitShift) << bitShift;
+            }
+
+            out[i] = (short) sat(s);
+        }
+    }
+}

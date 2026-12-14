@@ -1,0 +1,7 @@
+build/
+*.cod
+*.jad
+*.jar
+*.csl
+*.cso
+*.debug
