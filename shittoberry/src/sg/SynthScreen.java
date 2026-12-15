@@ -17,7 +17,7 @@ public final class SynthScreen extends FullScreen {
     private static final int BG = 0x000000;
     private static final int PANEL = 0x12161B;
     private static final int SEL = 0x2A2438;      // selected row: a touch of violet, lighter than PANEL
-    private static final int WAVE_DIM = 0x5A4380; // waveform peaks: violet, darker
+    private static final int WAVE_DIM = 0xA8E61D; // waveform peaks: lime green
     private static final int TRACK = 0x3A4450;
     private static final int FG = 0xFFFFFF;
     private static final int DIM = 0xB4BCC6;
@@ -297,7 +297,7 @@ public final class SynthScreen extends FullScreen {
         int sh = msgY - 4 - sy;
         int mid = sy + sh / 2;
         // waveform, no frame: thin bars (every other pixel, half the drawing work), the peaks in
-        // dark violet and the body (average level) in bright violet, like a sampler display
+        // lime green and the body (average level) in violet, like a sampler display
         int half = sh / 2 - 1;
         int top = 4096; // auto-zoom: quiet pads fill the display too (never more than 8x)
         for (int x = 0; x < scope.length; x++) {
