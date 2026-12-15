@@ -101,6 +101,13 @@ BITS e LFO DEST non sono più nella lista (restano nei preset). Riga d'aiuto in 
 - **Audio**: WAV mono 16 bit a 16 kHz, tutto sintetizzato dalla CPU (nessun campione salvato). BITS scende fino a 8 bit per la grana.
 - **CPU**: inviluppo ogni 8 campioni, niente divisioni per campione, note comuni tra accordi calcolate una volta; `test/CpuDemo` stima il render di ogni preset sull'8707 (2-7 s).
 
+### Memoria (ALT+1..9)
+
+Nove posti, salvati sul telefono (RecordStore MIDP, niente firma; `sign-test.bat` lo controlla con `P12_RecordStore`).
+- `ALT+1..9` su un posto **vuoto** salva il suono attuale: tutti i parametri, la nota, il tiro di DICE e, se GEN è acceso, il seme della passeggiata.
+- Su un posto **pieno** lo risuona. Poi i tasti nota **trasportano** quel tiro in un'altra tonalità invece di tirarne uno nuovo (anche GEN rifà la stessa passeggiata dalla nuova root). `Q` libera.
+- `Q` e poi `ALT+n`: salva sopra un posto pieno.
+
 ### La nota root
 
 Il tasto che premi è sempre la root (la tonica, grado I): `G` = tonalità di Sol nella scala scelta (es. Sol minore), `A` = La. `Z`/`X` cambiano solo l'ottava. In CHORD l'accordo è quello del grado I; in PROG e DICE il primo accordo è I e gli altri sono gradi della stessa scala (es. in La minore `I-VI` = Am → F). In GEN la passeggiata parte dalla root e resta entro un'ottava; la riga di stato mostra il grado di ogni passo (`GEN 5 F3 VI`), utile per studiare.
@@ -109,7 +116,7 @@ Il tasto che premi è sempre la root (la tonica, grado I): `G` = tonalità di So
 
 Non compare sullo schermo. Ogni famiglia ha un compito:
 - **Note: numeri primi.** La mossa successiva è un armonico naturale (3/2, 4/3, 5/4, 6/5, 8/5, 7/4, 11/8, 13/8), i rapporti più semplici escono più spesso (pesi anch'essi primi). Il risultato viene **agganciato alla nota più vicina della scala**, quindi è sempre in tonalità. In CHORD/PROG suona l'accordo diatonico di quel grado (in La minore: Am, C, Dm, Em, F, G), non lo stesso accordo spostato.
-- **Tempo e forma: √2 e √3** (Winchester), φ con peso minore. Allungano o accorciano la durata (sempre mezzi battiti interi a 85 BPM) e muovono filtro e SPACE intorno ai valori che hai scelto, così il tappeto respira senza essere regolare.
+- **Tempo e forma: √2, √3** (Winchester) **e sezione aurea φ**, con lo stesso peso. Allungano o accorciano la durata (sempre mezzi battiti interi a 85 BPM) e muovono filtro e SPACE intorno ai valori che hai scelto, così il tappeto respira senza essere regolare.
 - Accordatura: quasi sempre equabile, a volte naturale o sugli armonici primi (un colore leggero). Raramente (1 su 12) la tonalità si sposta di una quinta.
 
 ## Test desktop

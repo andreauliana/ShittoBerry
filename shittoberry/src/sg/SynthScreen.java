@@ -82,18 +82,17 @@ public final class SynthScreen extends FullScreen {
 
     private static final String[] HELP = {
         "SHITTOBERRY - KEYS",
-        "A S D F G H J K L  white keys",
-        "W E T Y U O P      black keys",
-        "Z / X  octave down / up",
-        "C / V  list up / down   B / N  value",
+        "A S D F G H J K L / W E T Y U O P notes",
+        "Z X octave  C^ Vv list  B- N+ value",
         "ENTER replay   SPACE hold (loop)",
         "M preset (Shift+M back) R random I init",
-        "Q stop   DEL output WAV / MIDI / TONE",
-        "ALT+P probe   ESC exit",
+        "Q stop  DEL output  ALT+P probe  ESC exit",
         "PROG: key = tonality, DICE: new roll",
         "WHEEL: value   click: SPACE ambient",
-        "ALT+G (/)  GEN: plays by itself, dice",
-        " finds its own way, roll after roll",
+        "ALT+G (/)  GEN: plays by itself",
+        "ALT+1..9 memory: empty = save,",
+        "  full = play, then keys transpose it",
+        "Q then ALT+n: save over",
         "any key: close"
     };
     private boolean help = false;
@@ -105,6 +104,10 @@ public final class SynthScreen extends FullScreen {
     private int lastNote = 60;
     private boolean hold = false;
     private boolean genOn = false;
+    private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
+    private boolean diceLock = false;      // after a recall: keys transpose the stored roll
+    private boolean saveNext = false;      // Q then ALT+n: save over a full slot
+    private Memory mem;
     private volatile boolean busy = false; // a render is running: show the loader
     private final java.util.Timer ticker = new java.util.Timer();
     private String msg = "PLAY: A-L / W E T Y U O P   ALT+V help";
@@ -120,6 +123,11 @@ public final class SynthScreen extends FullScreen {
             small = Font.getDefault().derive(Font.PLAIN, 11);
         } catch (Throwable t) {
             small = Font.getDefault();
+        }
+        try {
+            mem = new Memory();
+        } catch (Throwable t) {
+            mem = null; // no RecordStore: no memory slots
         }
         worker.start();
         // repaints the loader while a render runs (the worker thread is busy computing)
@@ -226,7 +234,7 @@ public final class SynthScreen extends FullScreen {
             g.setColor(ACC);
             g.drawRect(4, 4, w - 8, h - 8);
             for (int k = 0; k < HELP.length; k++) {
-                g.setColor(k == 0 ? ACC : (k >= 9 ? ACC2 : FG));
+                g.setColor(k == 0 ? ACC : (k >= 6 ? ACC2 : FG));
                 g.drawText(HELP[k], 12, 8 + k * 16);
             }
         }
@@ -421,7 +429,7 @@ public final class SynthScreen extends FullScreen {
          * Reads the live parameters at every step, so the sound can be changed while it runs.
          */
         private void gen(int n, int g) {
-            Gen walk = new Gen(Synth.freq100(n), System.currentTimeMillis());
+            Gen walk = new Gen(Synth.freq100(n), genSeed);
             int f = walk.current();
             long endAt = 0;
             int count = 0;
@@ -441,7 +449,7 @@ public final class SynthScreen extends FullScreen {
                         }
                     }
                     if (isDice(q)) {
-                        q[Synth.P_SEED] = (int) ((System.currentTimeMillis() + count * 7919) % 10000); // new roll each pass
+                        q[Synth.P_SEED] = walk.roll(10000); // new roll each pass, from the walk's seed
                     }
                     byte[] out = null;
                     if (audio.needsWav()) {
@@ -553,6 +561,29 @@ public final class SynthScreen extends FullScreen {
 
     // ------------------------------------------------------------------ input
 
+    /** ALT+1..9: save the current sound into an empty slot (or any slot after Q), else play it. */
+    private void memory(int s, boolean over) {
+        if (mem == null) {
+            msg = "MEMORY not available";
+            return;
+        }
+        if (over || !mem.full(s)) {
+            mem.put(s, p, lastNote, genOn ? genSeed : 0);
+            msg = "MEM " + (s + 1) + " saved" + (genOn ? " (GEN walk)" : "") + "  used: " + mem.used();
+            return;
+        }
+        lastNote = mem.get(s, p);
+        octave = Math.max(2, Math.min(7, lastNote / 12 - 1));
+        diceLock = true; // the stored roll stays: other keys play it in another key
+        int gs = mem.genSeed(s);
+        genOn = gs != 0;
+        if (genOn) {
+            genSeed = gs;
+        }
+        trigger();
+        msg = "MEM " + (s + 1) + (genOn ? " GEN" : "") + "  keys transpose, Q frees";
+    }
+
     private static boolean isDice(int[] q) {
         return q[Synth.P_PLAY] == Synth.PLAY_PROG && q[Synth.P_PROG] == Synth.PROG_DICE;
     }
@@ -641,11 +672,18 @@ public final class SynthScreen extends FullScreen {
             invalidate();
             return true;
         }
+        boolean armed = saveNext;
+        saveNext = false;
+        if (key >= '1' && key <= '9') { // ALT + W E R S D F Z X C
+            memory(key - '1', armed);
+            invalidate();
+            return true;
+        }
         char c = Character.toLowerCase(key);
         int off = noteOffset(c);
         if (off >= 0) {
             lastNote = 12 * (octave + 1) + off;
-            if (p[Synth.P_PLAY] == Synth.PLAY_PROG && p[Synth.P_PROG] == Synth.PROG_DICE) {
+            if (!diceLock && p[Synth.P_PLAY] == Synth.PLAY_PROG && p[Synth.P_PROG] == Synth.PROG_DICE) {
                 p[Synth.P_SEED] = (rnd.nextInt() >>> 1) % 10000; // every key = a new roll; ENTER replays it
             }
             if (lastNote > Synth.MAX_NOTE) {
@@ -681,15 +719,18 @@ public final class SynthScreen extends FullScreen {
                 change(step);
                 break;
             case 'r':
+                diceLock = false;
                 Synth.randomize(p, rnd);
                 msg = "RANDOM";
                 break;
             case 'i':
+                diceLock = false;
                 preset = 0;
                 Synth.loadPreset(p, 0);
                 msg = "INIT";
                 break;
             case 'm':
+                diceLock = false;
                 preset = (preset + (key == 'M' ? Synth.PRESET_MAX : 1)) % (Synth.PRESET_MAX + 1);
                 Synth.loadPreset(p, preset);
                 msg = Synth.PRESET_NAMES[preset];
@@ -705,6 +746,7 @@ public final class SynthScreen extends FullScreen {
                 break;
             case '/': // ALT+G
                 genOn = !genOn;
+                genSeed = 1 + ((rnd.nextInt() >>> 1) % 999999); // a new walk
                 hold = false;
                 if (genOn) {
                     trigger();
@@ -717,7 +759,9 @@ public final class SynthScreen extends FullScreen {
                 stopSound();
                 hold = false;
                 genOn = false;
-                msg = "STOP";
+                diceLock = false;
+                saveNext = true; // next ALT+n saves over that slot
+                msg = "STOP  (ALT+1..9 now saves)";
                 break;
             case ' ':
                 hold = !hold;

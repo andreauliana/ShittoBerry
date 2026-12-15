@@ -63,6 +63,17 @@ public class GenDemo {
             fo.close();
             System.out.println("GEN " + Synth.TUNE_NAMES[tune] + ": " + moves);
         }
+        // memory: the same seed and key must give the same walk (that is what a slot stores)
+        Synth.loadPreset(p, 0);
+        Gen g1 = new Gen(Synth.freq100(55), 777);
+        Gen g2 = new Gen(Synth.freq100(55), 777);
+        for (int i = 0; i < 200; i++) {
+            if (g1.next(p) != g2.next(p) || g1.roll(10000) != g2.roll(10000)) {
+                bad++;
+                System.out.println("GEN not repeatable at step " + i);
+                break;
+            }
+        }
         System.out.println("GEN steps " + steps + " bad " + bad);
         if (bad > 0) {
             System.exit(1);

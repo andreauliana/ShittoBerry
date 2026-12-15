@@ -9,7 +9,7 @@ import java.util.Random;
  * - NOTES: prime harmonics (3/2, 4/3, 5/4, 6/5, 8/5, 7/4, 11/8, 13/8). The dice pick one,
  *   simpler ratios more often (weights are primes too), and the result is SNAPPED to the
  *   nearest note of the chosen scale, so it is always in key and usable for pop / R&B.
- * - TIME AND FORM: sqrt2 and sqrt3 (Winchester), phi with a smaller weight. They stretch how
+ * - TIME AND FORM: sqrt2, sqrt3 (Winchester) and the golden section phi, as equals. They stretch how
  *   long each event lasts (always whole half beats at 85 BPM), and move the filter and the
  *   space by those proportions, so the carpet breathes without a regular pattern.
  * - Chords stay in equal temperament most of the time; sometimes just or prime intonation.
@@ -23,9 +23,9 @@ public final class Gen {
     private static final int[] NOTE_W = {13, 13, 11, 11, 7, 5, 3, 2};
     private static final String[] NOTE_TEXT = {"3/2", "4/3", "5/4", "6/5", "8/5", "7/4", "11/8", "13/8"};
 
-    // time / form proportions x10000: 1, sqrt2, sqrt3, phi, and the inverses
+    // time / form proportions x10000: 1, sqrt2, sqrt3, phi (golden section), and the inverses
     private static final int[] FORM = {10000, 14142, 17321, 16180, 7071, 5774, 6180};
-    private static final int[] FORM_W = {6, 5, 4, 2, 3, 2, 1};
+    private static final int[] FORM_W = {5, 5, 4, 5, 3, 2, 3};
 
     private final Random rnd;
     private final int home;   // the pressed key, frequency x100
@@ -60,6 +60,11 @@ public final class Gen {
     /** What the last roll did (for the desktop test, not shown on the phone). */
     public String move() {
         return move;
+    }
+
+    /** A roll for something else that must follow the same seed (the DICE progression). */
+    public int roll(int n) {
+        return dice(n);
     }
 
     private int dice(int n) {
