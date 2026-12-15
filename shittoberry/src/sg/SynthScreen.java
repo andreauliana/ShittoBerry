@@ -979,8 +979,8 @@ public final class SynthScreen extends FullScreen {
         pendingSeed = 0;
         int s = slotOf(preset);
         if (s < 0) {
-            Synth.loadPreset(p, preset);
-            msg = Synth.PRESET_NAMES[preset];
+            Synth.loadSound(p, preset); // only the timbre: PLAY, SCALE, VOICES stay yours
+            msg = Synth.PRESET_NAMES[preset] + "  (sound only)";
             return;
         }
         lastNote = mem.get(s, p);
@@ -993,7 +993,7 @@ public final class SynthScreen extends FullScreen {
 
     private String hint() {
         int i = ORDER[sel];
-        return (i == PRESET_ROW) ? "PRESET: B / N; your INT 1-9 at the end" : HINT[i];
+        return (i == PRESET_ROW) ? "PRESET: sound only (B / N); INT 1-9 at the end" : HINT[i];
     }
 
     private static boolean PARAM_FINE(int i) {

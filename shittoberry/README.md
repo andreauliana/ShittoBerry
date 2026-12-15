@@ -100,6 +100,8 @@ In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` 
 | HARMONY | SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5 note per accordo) |
 | FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), DRIVE, CRUSH, LFO RATE / DEPTH (movimento lento del filtro) |
 
+**I preset sono solo timbro**: motore, tono, inviluppo, filtro, effetti (e il colore d'accordatura nascosto). Non toccano PLAY, SCALE, VOICES né gli accordi: scegli tu armonia e modo, il preset cambia solo il suono. 13 preset, lettera = carattere: A ambient, D drone, K keys, S strings, T morbido, X brillante, R retro, I industrial (INIT, A FOG PAD, A GLASS AIR, A SLOW TIDE, D CATHEDRAL, K SOUL SQUARE, S CINEMA, S WARM, T SOFT TRI, D NAVE, X STAR, R VHS PAD, I STATIC HUM). Gli INT 1-9 invece sono istantanee complete: ricaricano anche armonia e modo.
+
 BITS, LFO DEST, DECAY, COLOR (ora legato a TONE) e STEP non sono più nella lista (restano nei preset). `B`/`N` girano in tondo sulle liste (PRESET, PLAY, ENGINE, SCALE, VOICES): dopo l'ultimo valore torna il primo. Sulle barre 0-100 si fermano agli estremi, per non saltare da 100 a 0.
 
 - **PROG generativa e modale**: parte sempre da I (il tasto premuto). Il basso degli accordi si muove ai dadi, con pesi primi: per quarte (13) e terze sotto (11) più spesso, quinte (7), gradi vicini (5), terze sopra (3). L'accordo tipico del modo esce di più (MINOR VI, DORIAN IV, LYDIAN II), niente accordi diminuiti, niente avanti-indietro, l'ultimo accordo non è I (il loop ci torna da solo). Ogni accordo dopo il primo prende un colore (sus2/sus4, add9, 6, 7sus4, 6/9) e una durata propria: la base allungata o accorciata per √2, φ, 1/√2, 1/φ, sempre in mezzi battiti a 85 BPM.

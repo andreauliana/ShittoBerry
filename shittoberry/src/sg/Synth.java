@@ -134,8 +134,8 @@ public final class Synth {
     public static final String[] PRESET_NAMES = {
         "INIT",
         "A FOG PAD", "A GLASS AIR", "A SLOW TIDE", "D CATHEDRAL",
-        "P SOUL", "P CINEMA", "P MINOR", "P DORIAN", "P NAVE",
-        "X STAR ARP", "R VHS PAD", "I STATIC HUM"
+        "K SOUL SQUARE", "S CINEMA", "S WARM", "T SOFT TRI", "D NAVE",
+        "X STAR", "R VHS PAD", "I STATIC HUM"
     };
     public static final int PRESET_MAX = PRESET_NAMES.length - 1;
     // ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP BITS PROG VOICE TUNE REL SPACE SEED
@@ -146,12 +146,12 @@ public final class Synth {
         {0, 70, 0, 35, 55, 100, 75, 0, 0, 10, 30, 4, 1, 1, 30, 0, 0, 0, 0, 60, 50, 0},   // A GLASS AIR (sine fold, dorian)
         {3, 20, 0, 40, 60, 100, 60, 0, 0, 5, 50, 2, 1, 2, 30, 0, 0, 0, 0, 70, 45, 0},    // A SLOW TIDE (tri, penta)
         {6, 50, 30, 45, 40, 100, 40, 0, 10, 6, 30, 2, 1, 0, 30, 0, 0, 0, 3, 70, 30, 0},  // D CATHEDRAL (1 : sqrt2 : sqrt3)
-        {1, 40, 0, 18, 5, 70, 55, 0, 5, 10, 25, 2, 2, 1, 30, 0, 3, 2, 0, 40, 10, 0},     // P SOUL (dorian, square, 5 voices)
-        {6, 70, 50, 18, 40, 100, 40, 0, 0, 9, 30, 2, 2, 0, 30, 0, 2, 2, 0, 60, 35, 0},   // P CINEMA (minor, 5 voices)
-        {6, 60, 40, 18, 20, 90, 50, 0, 5, 8, 25, 2, 2, 0, 30, 0, 4, 2, 0, 50, 20, 0},    // P MINOR (5 voices)
-        {3, 40, 0, 18, 10, 80, 60, 0, 0, 9, 30, 2, 2, 1, 30, 0, 4, 0, 1, 50, 25, 0},     // P DORIAN (triads, just intonation)
-        {0, 20, 0, 45, 40, 100, 60, 0, 0, 6, 20, 2, 1, 0, 30, 0, 0, 0, 3, 70, 30, 0},    // P NAVE (1 : sqrt2 : sqrt3)
-        {3, 30, 0, 40, 0, 30, 90, 0, 0, 0, 0, 0, 3, 2, 30, 0, 0, 0, 2, 40, 40, 0},       // X STAR ARP (prime ratios)
+        {1, 40, 0, 18, 5, 70, 55, 0, 5, 10, 25, 2, 2, 1, 30, 0, 3, 2, 0, 40, 10, 0},     // K SOUL SQUARE (keys)
+        {6, 70, 50, 18, 40, 100, 40, 0, 0, 9, 30, 2, 2, 0, 30, 0, 2, 2, 0, 60, 35, 0},   // S CINEMA (strings)
+        {6, 60, 40, 18, 20, 90, 50, 0, 5, 8, 25, 2, 2, 0, 30, 0, 4, 2, 0, 50, 20, 0},    // S WARM
+        {3, 40, 0, 18, 10, 80, 60, 0, 0, 9, 30, 2, 2, 1, 30, 0, 4, 0, 1, 50, 25, 0},     // T SOFT TRI (just intonation)
+        {0, 20, 0, 45, 40, 100, 60, 0, 0, 6, 20, 2, 1, 0, 30, 0, 0, 0, 3, 70, 30, 0},    // D NAVE (1 : sqrt2 : sqrt3)
+        {3, 30, 0, 40, 0, 30, 90, 0, 0, 0, 0, 0, 3, 2, 30, 0, 0, 0, 2, 40, 40, 0},       // X STAR (prime ratios)
         {6, 70, 70, 35, 40, 100, 45, 25, 15, 14, 35, 1, 1, 0, 30, 2, 0, 0, 0, 50, 20, 0}, // R VHS PAD (12 bit)
         {1, 10, 0, 45, 20, 100, 50, 20, 0, 7, 50, 2, 1, 2, 30, 1, 0, 0, 0, 60, 30, 0}    // I STATIC HUM
     };
@@ -245,6 +245,22 @@ public final class Synth {
             // retro-futuro presets get the 12-bit sampler grit, everything else stays 16-bit
             p[P_BITS] = PRESET_NAMES[idx].startsWith("R ") ? 2 : 0;
         }
+    }
+
+    // what a preset does NOT change: the harmony stays the one you chose
+    private static final int[] HARMONY = {P_PLAY, P_SCALE, P_VOICE, P_PROG, P_SEED, P_DEG, P_SHAPE};
+
+    /**
+     * Loads only the sound of preset idx (engine, tone, envelope, filter, FX, tuning colour):
+     * PLAY, SCALE, VOICES and the chords stay as they are, so presets are pure timbres.
+     */
+    public static void loadSound(int[] p, int idx) {
+        int[] q = new int[NPARAMS];
+        loadPreset(q, idx);
+        for (int k = 0; k < HARMONY.length; k++) {
+            q[HARMONY[k]] = p[HARMONY[k]];
+        }
+        System.arraycopy(q, 0, p, 0, NPARAMS);
     }
 
     private static int rnd(Random r, int lo, int hi) {
