@@ -16,7 +16,8 @@ public final class SynthScreen extends FullScreen {
     // high contrast: black background, white text, light grey hints (readable in daylight)
     private static final int BG = 0x000000;
     private static final int PANEL = 0x12161B;
-    private static final int SEL = 0x2A2438;   // selected row: a touch of violet, lighter than PANEL
+    private static final int SEL = 0x2A2438;      // selected row: a touch of violet, lighter than PANEL
+    private static final int WAVE_DIM = 0x5A4380; // waveform peaks: violet, darker
     private static final int TRACK = 0x3A4450;
     private static final int FG = 0xFFFFFF;
     private static final int DIM = 0xB4BCC6;
@@ -214,7 +215,9 @@ public final class SynthScreen extends FullScreen {
 
         g.setColor(ACC);
         g.drawText("SHITTOBERRY", 6, 3);
-        String nn = (genOn ? "ARM " : "") + audio.name() + " OCT " + octave + " " + Synth.noteName(lastNote)
+        // the audio output is named only when it is not the normal WAV (DEL switches to MIDI / TONE)
+        String out = audio.name();
+        String nn = (genOn ? "ARM " : "") + ("WAV".equals(out) ? "" : out + " ") + "OCT " + octave + " " + Synth.noteName(lastNote)
                 + (hold ? " HOLD" : "");
         g.setColor(FG);
         int nx = w - 6 - small.getAdvance(nn);
@@ -241,9 +244,6 @@ public final class SynthScreen extends FullScreen {
             boolean on = (row == sel);
             if (row == 0 && j > 0) {
                 wrapY = y; // end of the list, start again: violet band drawn after the rows
-            } else if (row > 0 && groupOf(row) != groupOf(row - 1)) {
-                g.setColor(TRACK);
-                g.drawLine(8, y, w - 8, y); // group separator
             }
             if (on) {
                 g.setColor(SEL); // a little lighter, violet-tinted: the selected row stands out
@@ -293,13 +293,20 @@ public final class SynthScreen extends FullScreen {
         int sy = y + 4;
         int sh = msgY - 4 - sy;
         int mid = sy + sh / 2;
-        g.setColor(PANEL);
-        g.fillRect(0, sy, w, sh);
-        g.setColor(ACC); // the waveform in violet, like the selected row
+        // waveform, no frame: thin bars (every other pixel, half the drawing work), the peaks in
+        // dark violet and the body (average level) in bright violet, like a sampler display
         int half = sh / 2 - 1;
-        for (int x = 0; x < w && x < scope.length; x++) {
-            int a = scope[x] * half / 32768;
-            g.drawLine(x, mid - a, x, mid + a);
+        int top = 4096; // auto-zoom: quiet pads fill the display too (never more than 8x)
+        for (int x = 0; x < scope.length; x++) {
+            top = Math.max(top, scope[x] & 0xFFFF);
+        }
+        for (int x = 0; x < w && x < scope.length; x += 2) {
+            int pk = (scope[x] & 0xFFFF) * half / top;
+            int av = ((scope[x] >>> 16) << 1) * half / top;
+            g.setColor(WAVE_DIM);
+            g.drawLine(x, mid - pk, x, mid + pk);
+            g.setColor(ACC);
+            g.drawLine(x, mid - av, x, mid + av);
         }
         // the note you played, large, over the waveform (with what it plays: chord, prog, arp...)
         g.setFont(bigFont);
@@ -332,8 +339,6 @@ public final class SynthScreen extends FullScreen {
         g.drawText(msg, PAD, msgY, 0, w - 3 * PAD - gw); // clipped before the group name
 
         // bottom help: two columns, keys bold in orange, what they do in white
-        g.setColor(TRACK);
-        g.drawLine(PAD, helpTop - 4, w - PAD, helpTop - 4);
         drawKeys(g, KEYS_LEFT, PAD, helpTop, HELP_KEY);
         drawKeys(g, KEYS_RIGHT, w / 2 + PAD, helpTop, ACC);
         g.setFont(small);
@@ -384,6 +389,8 @@ public final class SynthScreen extends FullScreen {
                 step = 1;
             }
             int peak = 0;
+            int sum = 0;
+            int cnt = 0;
             for (int i = i0; i < i1; i += step) {
                 int b = 44 + i * 2;
                 int v = (wav[b + 1] << 8) | (wav[b] & 0xFF);
@@ -393,8 +400,14 @@ public final class SynthScreen extends FullScreen {
                 if (v > peak) {
                     peak = v;
                 }
+                sum += v;
+                cnt++;
             }
-            scope[x] = peak;
+            if (peak > 0xFFFF) {
+                peak = 0xFFFF;
+            }
+            int avg = (cnt > 0) ? sum / cnt : 0;
+            scope[x] = peak | ((avg >> 1) << 16); // low 16 bits: peak, high: average / 2
         }
     }
 
