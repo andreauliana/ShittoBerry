@@ -78,7 +78,7 @@ Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato dec
 
 ## Come si usa (v1.4)
 
-1. **Anteprima**: scegli un preset con `M`, premi un tasto nota. Compare la barra `RENDER n%`, poi senti l'accordo o la progressione nella tonalità del tasto (C = Do, G = Sol). `ENTER` lo risuona subito senza ricalcolo.
+1. **Anteprima**: scegli il preset dalla prima riga della lista (PRESET, con `B`/`N` o la rotella) o con `M`, premi un tasto nota. Compare la barra `RENDER n%`, poi senti l'accordo o la progressione nella tonalità del tasto (C = Do, G = Sol). `ENTER` lo risuona subito senza ricalcolo.
 2. **Dadi**: con PROG su `DICE` ogni tasto tira una progressione nuova di 4 accordi (la riga di stato la scrive, es. `DICE I-VI-IV-VII`); `ENTER` ripete la stessa.
 3. **GEN** (`ALT+G`, il tasto `/`): va avanti da solo, nota dopo nota (o accordo dopo accordo), finché non premi `Q` o di nuovo `ALT+G`. Calcola il passo successivo mentre suona quello attuale.
 4. **Rotella**: gira = cambia il valore selezionato; click = SPACE da 5% (un filo d'aria) a 60% (ambient) e risuona.

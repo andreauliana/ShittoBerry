@@ -43,16 +43,17 @@ public final class SynthScreen extends FullScreen {
     private Font keyFont;
     private Font labelFont;
 
-    private static final int VISIBLE = 7;
+    private static final int VISIBLE = 6;
 
     // ---- parameter list order, in four groups (sel is a position in ORDER)
+    private static final int PRESET_ROW = -1; // first row of the list: the preset, chosen with B / N or the wheel
     private static final int[] ORDER = {
-        Synth.P_ENGINE, Synth.P_TIMBRE, Synth.P_COLOR,
+        PRESET_ROW, Synth.P_ENGINE, Synth.P_TIMBRE, Synth.P_COLOR,
         Synth.P_ATTACK, Synth.P_DECAY, Synth.P_RELEASE, Synth.P_LENGTH, Synth.P_CUTOFF,
         Synth.P_PLAY, Synth.P_SCALE, Synth.P_PROG, Synth.P_VOICE, Synth.P_STEP,
         Synth.P_SPACE, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH
     };
-    private static final int[] GROUP_START = {0, 3, 8, 13};
+    private static final int[] GROUP_START = {0, 4, 9, 14};
     private static final String[] GROUP_NAMES = {"SOUND", "SHAPE", "HARMONY", "FX"};
 
     /** One-line hint shown when a parameter is selected (indexed by Synth.P_*). */
@@ -97,7 +98,10 @@ public final class SynthScreen extends FullScreen {
         {"Q, ALT+n", "save over"},
         {"ALT+P", "probe"}
     };
-    private static final int HELP_LH = 13; // line height of the bottom help
+    private static final int HELP_LH = 11; // line height of the bottom help
+    private static final int HELP_KEY = 0xC8CDD3;   // greys for the help: keys light, labels darker
+    private static final int HELP_LABEL = 0x8A929C;
+    private static final int PAD = 8;
 
     private int sel = 0;
     private int topRow = 0;
@@ -127,8 +131,8 @@ public final class SynthScreen extends FullScreen {
             small = Font.getDefault();
         }
         try {
-            keyFont = Font.getDefault().derive(Font.BOLD, 12);
-            labelFont = Font.getDefault().derive(Font.PLAIN, 12);
+            keyFont = Font.getDefault().derive(Font.BOLD, 11);
+            labelFont = Font.getDefault().derive(Font.PLAIN, 11);
         } catch (Throwable t) {
             keyFont = small;
             labelFont = small;
@@ -166,8 +170,6 @@ public final class SynthScreen extends FullScreen {
 
         g.setColor(ACC);
         g.drawText("SHITTOBERRY", 6, 3);
-        g.setColor(DIM);
-        g.drawText(Synth.PRESET_NAMES[preset], 6 + small.getAdvance("SHITTOBERRY") + 8, 3);
         String nn = (genOn ? "GEN " : "") + audio.name() + " OCT " + octave + " " + Synth.noteName(lastNote)
                 + (hold ? " HOLD" : "");
         g.setColor(FG);
@@ -194,14 +196,14 @@ public final class SynthScreen extends FullScreen {
                 g.fillRect(0, y, 3, ROW_H);
             }
             g.setColor(on ? FG : DIM);
-            g.drawText(Synth.PARAM_NAMES[i], 8, y + 2);
+            g.drawText(i == PRESET_ROW ? "PRESET" : Synth.PARAM_NAMES[i], 8, y + 2);
             int bx = 78;
             int bw = 130;
             g.setColor(TRACK);
             g.fillRect(bx, y + 5, bw, 5);
             g.setColor(on ? ACC : DIM);
-            int num = p[i];
-            int den = Synth.PARAM_MAX[i];
+            int num = (i == PRESET_ROW) ? preset : p[i];
+            int den = (i == PRESET_ROW) ? Synth.PRESET_MAX : Synth.PARAM_MAX[i];
             if (i == Synth.P_ENGINE) { // the bar walks the four sources, not all engines
                 den = Synth.ENGINE_CHOICES.length - 1;
                 num = 0;
@@ -213,14 +215,14 @@ public final class SynthScreen extends FullScreen {
             }
             g.fillRect(bx, y + 5, bw * num / den, 5);
             g.setColor(FG);
-            g.drawText(Synth.valueText(p, i), bx + bw + 8, y + 2);
+            g.drawText(i == PRESET_ROW ? Synth.PRESET_NAMES[preset] : Synth.valueText(p, i), bx + bw + 8, y + 2);
             y += ROW_H;
         }
 
-        int helpTop = h - KEYS_LEFT.length * HELP_LH - 3;
-        int msgY = helpTop - 15;
-        int sy = y + 3;
-        int sh = msgY - 2 - sy;
+        int helpTop = h - KEYS_LEFT.length * HELP_LH - 4;
+        int msgY = helpTop - 18;
+        int sy = y + 4;
+        int sh = msgY - 4 - sy;
         int mid = sy + sh / 2;
         g.setColor(PANEL);
         g.fillRect(0, sy, w, sh);
@@ -247,17 +249,15 @@ public final class SynthScreen extends FullScreen {
         g.setColor(ACC2);
         String gn = GROUP_NAMES[groupOf(sel)];
         int gw = small.getAdvance(gn);
-        g.drawText(gn, w - 6 - gw, msgY);
+        g.drawText(gn, w - PAD - gw, msgY);
         g.setColor(FG);
-        g.drawText(msg, 6, msgY, 0, w - 18 - gw); // clipped before the group name
+        g.drawText(msg, PAD, msgY, 0, w - 3 * PAD - gw); // clipped before the group name
 
         // bottom help: two columns, keys bold in orange, what they do in white
         g.setColor(TRACK);
-        g.drawLine(0, helpTop - 2, w, helpTop - 2);
-        drawKeys(g, KEYS_LEFT, 6, helpTop, ACC);
-        g.setColor(TRACK);
-        g.drawLine(w / 2 - 2, helpTop, w / 2 - 2, h - 2);
-        drawKeys(g, KEYS_RIGHT, w / 2 + 4, helpTop, ACC2);
+        g.drawLine(PAD, helpTop - 4, w - PAD, helpTop - 4);
+        drawKeys(g, KEYS_LEFT, PAD, helpTop, HELP_KEY);
+        drawKeys(g, KEYS_RIGHT, w / 2 + PAD, helpTop, ACC);
         g.setFont(small);
         if (topRow > 0) {
             g.drawText("^", w - 10, TOP);
@@ -279,7 +279,7 @@ public final class SynthScreen extends FullScreen {
             g.setColor(keyColor);
             g.drawText(keys[k][0], x, ly);
             g.setFont(labelFont);
-            g.setColor(FG);
+            g.setColor(HELP_LABEL);
             g.drawText(keys[k][1], x + kw + 6, ly);
         }
     }
@@ -628,6 +628,10 @@ public final class SynthScreen extends FullScreen {
 
     private void change(int delta) {
         int i = ORDER[sel];
+        if (i == PRESET_ROW) {
+            setPreset(preset + (delta > 0 ? 1 : -1));
+            return;
+        }
         if (i == Synth.P_ENGINE) {
             // only the simple sources: SINE TRI SQUARE SUPER
             int[] ch = Synth.ENGINE_CHOICES;
@@ -655,8 +659,21 @@ public final class SynthScreen extends FullScreen {
         }
     }
 
+    private void setPreset(int n) {
+        int count = Synth.PRESET_MAX + 1;
+        preset = ((n % count) + count) % count;
+        diceLock = false;
+        Synth.loadPreset(p, preset);
+        msg = Synth.PRESET_NAMES[preset];
+    }
+
+    private String hint() {
+        int i = ORDER[sel];
+        return (i == PRESET_ROW) ? "PRESET: B / N or wheel to change" : HINT[i];
+    }
+
     private static boolean PARAM_FINE(int i) {
-        return i == Synth.P_BITS || i == Synth.P_ENGINE || i == Synth.P_LFO_DEST || i == Synth.P_PLAY || i == Synth.P_SCALE
+        return i == PRESET_ROW || i == Synth.P_BITS || i == Synth.P_ENGINE || i == Synth.P_LFO_DEST || i == Synth.P_PLAY || i == Synth.P_SCALE
                 || i == Synth.P_PROG || i == Synth.P_VOICE || i == Synth.P_TUNE;
     }
 
@@ -734,11 +751,11 @@ public final class SynthScreen extends FullScreen {
                 break;
             case 'c':
                 sel = (sel + ORDER.length - 1) % ORDER.length;
-                msg = HINT[ORDER[sel]];
+                msg = hint();
                 break;
             case 'v':
                 sel = (sel + 1) % ORDER.length;
-                msg = HINT[ORDER[sel]];
+                msg = hint();
                 break;
             case 'b':
                 change(-step);
@@ -758,10 +775,7 @@ public final class SynthScreen extends FullScreen {
                 msg = "INIT";
                 break;
             case 'm':
-                diceLock = false;
-                preset = (preset + (key == 'M' ? Synth.PRESET_MAX : 1)) % (Synth.PRESET_MAX + 1);
-                Synth.loadPreset(p, preset);
-                msg = Synth.PRESET_NAMES[preset];
+                setPreset(preset + (key == 'M' ? -1 : 1));
                 break;
             case '@': // ALT+P (P alone is a note)
                 worker.request(Worker.PROBE, 0, null, false);
