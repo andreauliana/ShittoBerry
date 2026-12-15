@@ -89,8 +89,12 @@ Tasti: `Z`/`X` ottava (da 2 a 7, in alto `OCT 4`), `C`/`V` su e giù nella lista
 |---|---|
 | SOUND | ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TIMBRE, COLOR |
 | SHAPE | ATTACK, DECAY, RELEASE (coda lenta), LENGTH, CUTOFF |
-| HARMONY | PLAY (`NOTE` `CHORD` `PROG` `ARP` `ARP RND`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), PROG (`I-VI` `I-IV` `I-VII-VI` `II-V-I` `DICE`), VOICE (3 o 4 voci al massimo), STEP |
-| FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), DRIVE, CRUSH, BITS, LFO (anche sul filtro) |
+| HARMONY | PLAY (`NOTE` `CHORD` `PROG` `ARP` `ARP RND`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), PROG (`I-VI` `I-IV` `I-VII-VI` `II-V-I` `DICE`), VOICE (`TRIAD` 3, `7TH` 4, `9TH` 5 strette, `SOUL` 5 aperte: 1-5-7-9-3), STEP |
+| FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), DRIVE, CRUSH, LFO RATE / DEPTH (movimento lento del filtro) |
+
+BITS e LFO DEST non sono più nella lista (restano nei preset). Riga d'aiuto in basso: `C^ Vv list  B- N+ value`.
+
+- **Piccola orchestra**: ogni voce è stonata di pochi cent e parte qualche millisecondo dopo l'altra (strum di 0-23 ms), come mani sulla tastiera. Nelle progressioni ogni accordo finisce esattamente dove comincia il successivo, anche con RELEASE lungo: le voci non si accavallano.
 
 - **85 BPM**: in PROG gli accordi durano mezzi battiti interi, il campione è già a tempo. Niente batteria.
 - **Niente basso**: negli accordi le voci sotto il La2 (110 Hz) salgono di un'ottava.

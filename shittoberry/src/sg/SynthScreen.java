@@ -48,7 +48,7 @@ public final class SynthScreen extends FullScreen {
         Synth.P_ENGINE, Synth.P_TIMBRE, Synth.P_COLOR,
         Synth.P_ATTACK, Synth.P_DECAY, Synth.P_RELEASE, Synth.P_LENGTH, Synth.P_CUTOFF,
         Synth.P_PLAY, Synth.P_SCALE, Synth.P_PROG, Synth.P_VOICE, Synth.P_STEP,
-        Synth.P_SPACE, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_BITS, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH, Synth.P_LFO_DEST
+        Synth.P_SPACE, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH
     };
     private static final int[] GROUP_START = {0, 3, 8, 13};
     private static final String[] GROUP_NAMES = {"SOUND", "SHAPE", "HARMONY", "FX"};
@@ -64,15 +64,15 @@ public final class SynthScreen extends FullScreen {
         "CUTOFF: lowpass, closes as the note fades",
         "CRUSH: bit + sample-rate crush",
         "DRIVE: soft saturation",
-        "LFO RATE: wobble speed",
-        "LFO DEPTH: wobble amount",
+        "LFO RATE: speed of the slow sweep",
+        "LFO DEPTH: sweep amount (filter)",
         "LFO DEST: what wobbles",
         "PLAY: NOTE CHORD PROG(ression) ARP",
         "SCALE: notes the chords use",
         "STEP: arp speed",
         "BITS: output resolution",
         "PROG: chords; the key you press = key",
-        "VOICE: TRIAD, 7TH (soul), 9TH",
+        "VOICE: 3, 4 or 5 notes (9TH, SOUL open)",
         "TUNE",
         "RELEASE: slow fade at the end (pads)",
         "SPACE: reverb + delay (wheel click)",
@@ -216,7 +216,7 @@ public final class SynthScreen extends FullScreen {
 
         g.setColor(DIM);
         g.drawText(msg, 6, h - 30);
-        g.drawText("C/V move  B/N value  Z/X oct  ALT+V help", 6, h - 15);
+        g.drawText("C^ Vv list  B- N+ value  ALT+V help", 6, h - 15);
         g.setColor(ACC2);
         String gn = GROUP_NAMES[groupOf(sel)];
         g.drawText(gn, w - 6 - small.getAdvance(gn), h - 15);
@@ -581,6 +581,9 @@ public final class SynthScreen extends FullScreen {
             v = max;
         }
         p[i] = v;
+        if (i == Synth.P_LFO_DEPTH && v > 0 && p[Synth.P_LFO_DEST] == 0) {
+            p[Synth.P_LFO_DEST] = 2; // the sweep moves the filter
+        }
     }
 
     private static boolean PARAM_FINE(int i) {

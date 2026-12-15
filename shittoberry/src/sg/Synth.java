@@ -75,7 +75,7 @@ public final class Synth {
         "PROG", "VOICE", "TUNE", "RELEASE", "SPACE", "SEED", "DEG"
     };
     public static final int[] PARAM_MAX = {
-        ENGINES - 1, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20
+        ENGINES - 1, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4, 4, 3, 100, 4, 4, 3, 4, 100, 100, 9999, 20
     };
 
     /** The engines offered on screen (the others stay for the probe): simple sources only. */
@@ -108,13 +108,20 @@ public final class Synth {
         {0, 6, 5},
         {1, 4, 0}
     };
-    public static final String[] VOICE_NAMES = {"TRIAD", "7TH", "9TH"};
+    public static final String[] VOICE_NAMES = {"TRIAD", "7TH", "9TH", "SOUL"};
+    public static final int VOICE_SOUL = 3;
     // chord tones as scale-degree steps above the chord root
     private static final int[][] VOICES = {
         {0, 2, 4},
         {0, 2, 4, 6},
-        {0, 2, 6, 8}
+        {0, 2, 4, 6, 8},   // 9TH: 5 voices, close (1 3 5 7 9)
+        {0, 4, 6, 8, 9}    // SOUL: 5 voices, open (1 5 7 9 3 above): the old-record spread
     };
+    // "small orchestra": each voice a few cents off, chosen by its pitch (so reused tones match)
+    private static final int[] DETUNE = {0, 21, -17, 13, -26};
+    // strum: a voice starts this many ms later (primes), like hands on a keyboard; picked by
+    // pitch like the detune, so a tone held across two chords is rendered once
+    private static final int[] STRUM_MS = {0, 7, 13, 19, 23};
     public static final String[] TUNE_NAMES = {"EQUAL", "JUST", "PRIME", "ROOTS", "GOLDEN"};
     public static final int TUNE_ROOTS = 3;
     public static final int TUNE_GOLDEN = 4;
@@ -141,13 +148,13 @@ public final class Synth {
     // lengths are kept so that a chord renders in a few seconds on the 8707 (see test/CpuDemo)
     private static final int[][] PRESETS = {
         {6, 60, 40, 15, 2, 60, 70, 0, 5, 0, 0, 0, 1, 0, 30, 0, 0, 0, 0, 30, 5, 0},       // INIT (super chord)
-        {6, 80, 55, 35, 50, 100, 35, 0, 5, 9, 40, 2, 1, 0, 30, 0, 0, 0, 0, 60, 40, 0},   // A FOG PAD
+        {6, 80, 55, 35, 50, 100, 35, 0, 5, 9, 40, 2, 1, 0, 30, 0, 0, 2, 0, 60, 40, 0},   // A FOG PAD
         {0, 70, 0, 35, 55, 100, 75, 0, 0, 10, 30, 4, 1, 1, 30, 0, 0, 0, 0, 60, 50, 0},   // A GLASS AIR (sine fold, dorian)
         {3, 20, 0, 40, 60, 100, 60, 0, 0, 5, 50, 2, 1, 2, 30, 0, 0, 0, 0, 70, 45, 0},    // A SLOW TIDE (tri, penta)
         {6, 50, 30, 45, 40, 100, 40, 0, 10, 6, 30, 2, 1, 0, 30, 0, 0, 0, 3, 70, 30, 0},  // D CATHEDRAL (1 : sqrt2 : sqrt3)
-        {1, 40, 0, 18, 5, 70, 55, 0, 5, 10, 25, 2, 2, 1, 30, 0, 3, 1, 0, 40, 10, 0},     // P SOUL 7TH (II-V-I dorian, square)
-        {6, 70, 50, 25, 40, 100, 40, 0, 0, 9, 30, 2, 2, 0, 30, 0, 2, 0, 0, 60, 35, 0},   // P CINEMA (I-VII-VI minor)
-        {6, 60, 40, 18, 20, 90, 50, 0, 5, 8, 25, 2, 2, 0, 30, 0, 4, 1, 0, 50, 20, 0},    // P DICE MINOR (4 chords by dice)
+        {1, 40, 0, 18, 5, 70, 55, 0, 5, 10, 25, 2, 2, 1, 30, 0, 3, 3, 0, 40, 10, 0},     // P SOUL 7TH (II-V-I dorian, square)
+        {6, 70, 50, 18, 40, 100, 40, 0, 0, 9, 30, 2, 2, 0, 30, 0, 2, 2, 0, 60, 35, 0},   // P CINEMA (I-VII-VI minor)
+        {6, 60, 40, 18, 20, 90, 50, 0, 5, 8, 25, 2, 2, 0, 30, 0, 4, 3, 0, 50, 20, 0},    // P DICE MINOR (4 chords by dice)
         {3, 40, 0, 18, 10, 80, 60, 0, 0, 9, 30, 2, 2, 1, 30, 0, 4, 0, 1, 50, 25, 0},     // P DICE DORIAN (just intonation)
         {0, 20, 0, 45, 40, 100, 60, 0, 0, 6, 20, 2, 1, 0, 30, 0, 0, 0, 3, 70, 30, 0},    // P NAVE (1 : sqrt2 : sqrt3)
         {3, 30, 0, 40, 0, 30, 90, 0, 0, 0, 0, 0, 3, 2, 30, 0, 0, 0, 2, 40, 40, 0},       // X STAR ARP (prime ratios)
@@ -698,7 +705,9 @@ public final class Synth {
         if (mode == PLAY_CHORD) {
             int[] mix = new int[len];
             for (int k = 0; k < f[0].length; k++) {
-                add(mix, voice(f[0][k], p, len, loop), 0, loop);
+                int off = strum(f[0][k], len);
+                // one-shot: a late voice is shorter, so it still ends (and fades) with the others
+                add(mix, voice(detune(f[0][k]), p, loop ? len : len - off, loop), off, loop);
             }
             return level(mix, f[0].length);
         }
@@ -707,28 +716,33 @@ public final class Synth {
             int[] mix = new int[len * f.length];
             // common tones (voice leading keeps them) are rendered once and reused:
             // a voice depends only on its frequency, so this saves CPU without changing the sound
-            int[] doneF = new int[f.length * 4];
+            // each chord ends exactly where the next begins: the voices never overlap
+            int[] doneF = new int[f.length * 5];
+            int[] doneL = new int[doneF.length];
             short[][] doneV = new short[doneF.length][];
             int nDone = 0;
             for (int c = 0; c < f.length; c++) {
                 for (int k = 0; k < f[c].length; k++) {
+                    int off = strum(f[c][k], len);
+                    int vl = len - off;
                     short[] v = null;
                     for (int j = 0; j < nDone; j++) {
-                        if (doneF[j] == f[c][k]) {
+                        if (doneF[j] == f[c][k] && doneL[j] == vl) {
                             v = doneV[j];
                             break;
                         }
                     }
                     if (v == null) {
-                        v = voice(f[c][k], p, len, false);
+                        v = voice(detune(f[c][k]), p, vl, false);
                         if (nDone < doneF.length) {
                             doneF[nDone] = f[c][k];
+                            doneL[nDone] = vl;
                             doneV[nDone++] = v;
                         }
                     } else {
-                        progDone += len; // reused: count it as done for the loader
+                        progDone += vl; // reused: count it as done for the loader
                     }
-                    add(mix, v, c * len, false);
+                    add(mix, v, c * len + off, false);
                 }
             }
             return level(mix, f[0].length);
@@ -745,6 +759,17 @@ public final class Synth {
             out[i] = (short) sat((mix[i] * 3) >> 2);
         }
         return out;
+    }
+
+    /** Strum offset of a voice in samples (never more than a quarter of the chord). */
+    private static int strum(int f100, int len) {
+        int o = RATE * STRUM_MS[(f100 / 11) % STRUM_MS.length] / 1000;
+        return o < len / 4 ? o : len / 4;
+    }
+
+    /** A few cents up or down, picked by the pitch itself. */
+    private static int detune(int f100) {
+        return f100 + (int) ((long) f100 * DETUNE[(f100 / 7) % DETUNE.length] / 10000);
     }
 
     /** Adds v into mix at off; past the end it wraps (loop) or is dropped. */
@@ -843,13 +868,24 @@ public final class Synth {
                 int r = wrap(semi(scale, d), 0);
                 int fr = tuned(base, r, 0);
                 for (int k = 0; k < voicing.length; k++) {
-                    out[c][k] = freq ? clampF((int) ((long) fr * ratioChord(tune)[k] / 10000)) : r + ratioSemi(tune)[k];
+                    int[] rc = ratioChord(tune);
+                    int ratio = (k < rc.length) ? rc[k] : rc[k - 3] * 2; // 5th voice: an octave up
+                    int rs = (k < rc.length) ? ratioSemi(tune)[k] : ratioSemi(tune)[k - 3] + 12;
+                    out[c][k] = freq ? clampF((int) ((long) fr * ratio / 10000)) : r + rs;
                 }
                 continue;
             }
+            boolean open = p[P_VOICE] == VOICE_SOUL;
+            int r0 = wrap(semi(scale, d), 0);
             for (int k = 0; k < voicing.length; k++) {
-                // keep every chord tone close to the key note: smooth voice leading between chords
-                int st = wrap(semi(scale, d + voicing[k]), 4);
+                int st;
+                if (open) {
+                    // open voicing: root near the key, the rest spread above it (up to a tenth)
+                    st = r0 + semi(scale, d + voicing[k]) - semi(scale, d);
+                } else {
+                    // keep every chord tone close to the key note: smooth voice leading between chords
+                    st = wrap(semi(scale, d + voicing[k]), 4);
+                }
                 out[c][k] = freq ? tuned(base, st, tune) : st;
             }
         }
