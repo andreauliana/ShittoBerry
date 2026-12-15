@@ -71,9 +71,26 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 | `I` | Reset parametri |
 | `DEL` | Cambia uscita audio: WAV → MIDI → TONE |
 | `ALT+P` | Probe: RAM, uscite audio, tempi di render |
+| `ALT+V` (`?`) | Pagina d'aiuto con tutti i tasti (un tasto qualsiasi la chiude) |
 | `Esc` | Esci |
 
 Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato decisivo**: mandameli dopo la prima prova.
+
+## Armonia (v1.2)
+
+La lista parametri è in 4 gruppi, il nome del gruppo è in alto: **SOUND** (ENGINE TIMBRE COLOR), **SHAPE** (ATTACK DECAY LENGTH CUTOFF), **HARMONY** (PLAY SCALE PROG VOICE TUNE STEP), **FX** (DRIVE CRUSH BITS LFO). Spostandosi con C/V la riga di stato spiega il parametro.
+
+| Parametro | Valori |
+|---|---|
+| PLAY | `NOTE`, `CHORD`, `PROG` (progressione), `ARP` (su e giù), `ARP RND` |
+| SCALE | `MINOR`, `DORIAN`, `MAJOR`, `LYDIAN`, `PENTA` (pentatonica minore) |
+| PROG | `I-VI`, `I-IV`, `I-VII-VI` (cinematica), `II-V-I` (soul/jazz), `I-V-VI-IV` (pop), `VI-VII-I` (epica). Gradi della scala: il tasto premuto è la tonalità |
+| VOICE | `TRIAD`, `7TH`, `9TH` (1-3-7-9). Le note restano vicine tra un accordo e l'altro |
+| TUNE | `EQUAL` (temperamento equabile), `JUST` (rapporti puri 5-limit), `PRIME` (serie armonica: 7/4, 11/8, 13/8, 17/16), `ROOTS` (accordo 1 : √2 : √3 : 2) |
+
+Ogni accordo di PROG dura LENGTH. Il render costa circa 63 ms ogni 1000 campioni-voce sull'8707: una progressione di 3 accordi a 4 voci da 0,8 s chiede ~10 s. La riga di stato mostra la stima (`render ~10s...`); **ripremendo la stessa nota con gli stessi parametri il suono riparte subito** (`replay (no render)`), e con HOLD gira in loop.
+
+Preset nuovi: `P SOUL 7TH`, `P CINEMA`, `P HIPHOP`, `P WESTMINSTER` (√2, √3), `P PRIME BELLS`.
 
 ## Engine
 

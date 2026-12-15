@@ -42,13 +42,63 @@ public final class SynthScreen extends FullScreen {
 
     private static final int VISIBLE = 8;
 
+    // ---- parameter list order, in four groups (sel is a position in ORDER)
+    private static final int[] ORDER = {
+        Synth.P_ENGINE, Synth.P_TIMBRE, Synth.P_COLOR,
+        Synth.P_ATTACK, Synth.P_DECAY, Synth.P_LENGTH, Synth.P_CUTOFF,
+        Synth.P_PLAY, Synth.P_SCALE, Synth.P_PROG, Synth.P_VOICE, Synth.P_TUNE, Synth.P_STEP,
+        Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_BITS, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH, Synth.P_LFO_DEST
+    };
+    private static final int[] GROUP_START = {0, 3, 7, 13};
+    private static final String[] GROUP_NAMES = {"SOUND", "SHAPE", "HARMONY", "FX"};
+
+    /** One-line hint shown when a parameter is selected (indexed by Synth.P_*). */
+    private static final String[] HINT = {
+        "ENGINE: the oscillator type",
+        "TIMBRE: fold / pulse width / sub",
+        "COLOR: detune, FM ratio, brightness",
+        "LENGTH: how long a note or chord lasts",
+        "ATTACK: fade-in time",
+        "DECAY: 0 = short blip, 100 = sustained",
+        "CUTOFF: lowpass, closes as the note fades",
+        "CRUSH: bit + sample-rate crush",
+        "DRIVE: soft saturation",
+        "LFO RATE: wobble speed",
+        "LFO DEPTH: wobble amount",
+        "LFO DEST: what wobbles",
+        "PLAY: NOTE CHORD PROG(ression) ARP",
+        "SCALE: notes the chords use",
+        "STEP: arp speed",
+        "BITS: output resolution",
+        "PROG: chords; the key you press = key",
+        "VOICE: TRIAD, 7TH (soul), 9TH",
+        "TUNE: EQUAL JUST PRIME ROOTS(sqrt2,3)"
+    };
+
+    private static final String[] HELP = {
+        "SHITTOBERRY - KEYS",
+        "A S D F G H J K L  white keys",
+        "W E T Y U O P      black keys",
+        "Z / X  octave down / up",
+        "C / V  list up / down",
+        "B / N  value - / +   (wheel: fine)",
+        "ENTER replay   SPACE hold (loop)",
+        "M preset (Shift+M back)  R random  I init",
+        "Q stop   DEL output WAV / MIDI / TONE",
+        "ALT+P probe   ESC exit",
+        "PROG: the key you press is the key of",
+        "the progression (C = in C, G = in G)",
+        "any key: close"
+    };
+    private boolean help = false;
+
     private int sel = 0;
     private int topRow = 0;
     private int preset = 0;
     private int octave = 4;
     private int lastNote = 60;
     private boolean hold = false;
-    private String msg = "PLAY: A-L / W E T Y U O P";
+    private String msg = "PLAY: A-L / W E T Y U O P   ALT+V help";
     private int lastWheelTime = -1;
 
     private final Worker worker = new Worker();
@@ -80,6 +130,8 @@ public final class SynthScreen extends FullScreen {
         g.drawText("SHITTOBERRY", 6, 3);
         g.setColor(DIM);
         g.drawText(Synth.PRESET_NAMES[preset], 84, 3);
+        g.setColor(ACC2);
+        g.drawText(GROUP_NAMES[groupOf(sel)], 170, 3);
         String nn = audio.name() + " " + Synth.noteName(lastNote) + (hold ? " HOLD" : "");
         g.setColor(FG);
         g.drawText(nn, w - 6 - small.getAdvance(nn), 3);
@@ -91,8 +143,13 @@ public final class SynthScreen extends FullScreen {
         if (sel >= topRow + VISIBLE) {
             topRow = sel - VISIBLE + 1;
         }
-        for (int i = topRow; i < topRow + VISIBLE; i++) {
-            boolean on = (i == sel);
+        for (int row = topRow; row < topRow + VISIBLE; row++) {
+            int i = ORDER[row];
+            boolean on = (row == sel);
+            if (row > 0 && groupOf(row) != groupOf(row - 1)) {
+                g.setColor(TRACK);
+                g.drawLine(8, y, w - 8, y); // group separator
+            }
             if (on) {
                 g.setColor(PANEL);
                 g.fillRect(0, y, w, ROW_H);
@@ -126,13 +183,33 @@ public final class SynthScreen extends FullScreen {
 
         g.setColor(DIM);
         g.drawText(msg, 6, h - 30);
-        g.drawText("C/V sel B/N val Z/X oct M pre DEL out", 6, h - 15);
+        g.drawText("C/V move  B/N value  ALT+V help", 6, h - 15);
+        if (help) {
+            g.setColor(BG);
+            g.fillRect(4, 4, w - 8, h - 8);
+            g.setColor(ACC);
+            g.drawRect(4, 4, w - 8, h - 8);
+            for (int k = 0; k < HELP.length; k++) {
+                g.setColor(k == 0 ? ACC : (k >= 10 ? ACC2 : FG));
+                g.drawText(HELP[k], 12, 10 + k * 17);
+            }
+        }
         if (topRow > 0) {
             g.drawText("^", w - 10, TOP);
         }
-        if (topRow + VISIBLE < Synth.NPARAMS) {
+        if (topRow + VISIBLE < ORDER.length) {
             g.drawText("v", w - 10, TOP + (VISIBLE - 1) * ROW_H);
         }
+    }
+
+    private static int groupOf(int row) {
+        int gIdx = 0;
+        for (int k = 0; k < GROUP_START.length; k++) {
+            if (row >= GROUP_START[k]) {
+                gIdx = k;
+            }
+        }
+        return gIdx;
     }
 
     private static void buildScope(byte[] wav, int[] scope) {
@@ -266,13 +343,46 @@ public final class SynthScreen extends FullScreen {
             }
         }
 
+        // last rendered sound, reused when the same note is played again with the same settings
+        private byte[] cacheWav;
+        private int cacheNote;
+        private boolean cacheLoop;
+        private int[] cacheParams;
+        // measured render speed: ms per 1000 work samples (8707: about 63)
+        private int msPerK = 65;
+
+        private boolean same(int[] a, int[] b) {
+            for (int i = 0; i < a.length; i++) {
+                if (a[i] != b[i]) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         private void play(int n, int[] q, boolean l, int g) {
             try {
                 // the WAV is rendered only for the MMAPI output; MIDI/TONE play notes directly
                 boolean needWav = audio.needsWav();
-                long t0 = System.currentTimeMillis();
-                byte[] out = needWav ? Synth.play(n, q, l) : null;
-                int renderMs = (int) (System.currentTimeMillis() - t0);
+                byte[] out = null;
+                int renderMs = -1;
+                if (needWav && cacheWav != null && n == cacheNote && l == cacheLoop && same(q, cacheParams)) {
+                    out = cacheWav; // same note and sound as last time: replay at once
+                } else if (needWav) {
+                    int work = Synth.workSamples(q, l);
+                    if (work > 40000) {
+                        // long renders (progressions, 7th chords): say how long to wait
+                        publish(null, null, "render ~" + ((work / 1000) * msPerK / 1000 + 1) + "s...");
+                    }
+                    long t0 = System.currentTimeMillis();
+                    out = Synth.play(n, q, l);
+                    renderMs = (int) (System.currentTimeMillis() - t0);
+                    msPerK = Math.max(1, renderMs * 1000 / Math.max(work, 1));
+                    cacheWav = out;
+                    cacheNote = n;
+                    cacheLoop = l;
+                    cacheParams = q;
+                }
                 if (!current(g)) {
                     return; // a newer note or a stop arrived while rendering
                 }
@@ -293,9 +403,14 @@ public final class SynthScreen extends FullScreen {
                     name = audio.name();
                 }
                 int startMs = (int) (System.currentTimeMillis() - t1);
-                String m = (out != null)
-                        ? name + " render " + renderMs + "ms start " + startMs + "ms " + (out.length / 1024) + "KB"
-                        : name + " start " + startMs + "ms";
+                String m;
+                if (out == null) {
+                    m = name + " start " + startMs + "ms";
+                } else if (renderMs < 0) {
+                    m = name + " replay (no render) start " + startMs + "ms";
+                } else {
+                    m = name + " render " + renderMs + "ms start " + startMs + "ms " + (out.length / 1024) + "KB";
+                }
                 if (err != null) {
                     m = name + " ERR " + err;
                 }
@@ -309,19 +424,21 @@ public final class SynthScreen extends FullScreen {
     // ------------------------------------------------------------------ input
 
     private void change(int delta) {
-        int max = Synth.PARAM_MAX[sel];
-        int v = p[sel] + delta;
+        int i = ORDER[sel];
+        int max = Synth.PARAM_MAX[i];
+        int v = p[i] + delta;
         if (v < 0) {
             v = 0;
         }
         if (v > max) {
             v = max;
         }
-        p[sel] = v;
+        p[i] = v;
     }
 
     private static boolean PARAM_FINE(int i) {
-        return i == Synth.P_BITS || i == Synth.P_ENGINE || i == Synth.P_LFO_DEST || i == Synth.P_PLAY || i == Synth.P_SCALE;
+        return i == Synth.P_BITS || i == Synth.P_ENGINE || i == Synth.P_LFO_DEST || i == Synth.P_PLAY || i == Synth.P_SCALE
+                || i == Synth.P_PROG || i == Synth.P_VOICE || i == Synth.P_TUNE;
     }
 
     /** On-device probe: free RAM, audio outputs, and render time of every engine (note C4). */
@@ -364,6 +481,16 @@ public final class SynthScreen extends FullScreen {
     }
 
     protected boolean keyChar(char key, int st, int time) {
+        if (help) {
+            help = false; // any key closes the help page
+            invalidate();
+            return true;
+        }
+        if (key == '?') { // ALT+V
+            help = true;
+            invalidate();
+            return true;
+        }
         char c = Character.toLowerCase(key);
         int off = noteOffset(c);
         if (off >= 0) {
@@ -374,7 +501,7 @@ public final class SynthScreen extends FullScreen {
             trigger();
             return true;
         }
-        int step = (PARAM_FINE(sel)) ? 1 : 5;
+        int step = (PARAM_FINE(ORDER[sel])) ? 1 : 5;
         switch (c) {
             case 'z':
                 if (octave > 1) {
@@ -387,10 +514,12 @@ public final class SynthScreen extends FullScreen {
                 }
                 break;
             case 'c':
-                sel = (sel + Synth.NPARAMS - 1) % Synth.NPARAMS;
+                sel = (sel + ORDER.length - 1) % ORDER.length;
+                msg = HINT[ORDER[sel]];
                 break;
             case 'v':
-                sel = (sel + 1) % Synth.NPARAMS;
+                sel = (sel + 1) % ORDER.length;
+                msg = HINT[ORDER[sel]];
                 break;
             case 'b':
                 change(-step);

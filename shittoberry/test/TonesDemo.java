@@ -24,12 +24,15 @@ public class TonesDemo {
         out.mkdirs();
         int count = 0;
         for (int pr = 0; pr <= Synth.PRESET_MAX; pr++) {
-            for (int mode = 0; mode < 6; mode++) {
+            for (int mode = 0; mode < Synth.PLAY_NAMES.length; mode++) {
                 for (int loop = 0; loop < 2; loop++) {
                     for (int note = Synth.MIN_NOTE; note <= Synth.MAX_NOTE; note += 24) {
                         int[] p = Synth.defaults();
                         Synth.loadPreset(p, pr);
                         p[Synth.P_PLAY] = mode;
+                        p[Synth.P_PROG] = (pr + note) % Synth.PROG_NAMES.length;
+                        p[Synth.P_VOICE] = (pr + mode) % Synth.VOICE_NAMES.length;
+                        p[Synth.P_TUNE] = (pr + loop) % Synth.TUNE_NAMES.length;
                         boolean l = loop == 1;
                         String id = Synth.PRESET_NAMES[pr] + " mode" + mode + (l ? " HOLD" : "") + " n" + note;
                         short[] t = Tones.tune(note, p, l);
