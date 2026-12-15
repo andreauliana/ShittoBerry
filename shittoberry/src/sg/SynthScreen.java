@@ -321,10 +321,11 @@ public final class SynthScreen extends FullScreen {
         // the note you played, large, over the waveform (with what it plays: chord, prog, arp...)
         g.setFont(bigFont);
         String nt = Synth.noteName(lastNote);
-        outlined(g, nt, PAD, sy + 2); // white with a black edge: readable over the lime waveform
+        g.setColor(FG); // plain white, no edge (Andrea's choice)
+        g.drawText(nt, PAD, sy + 2);
         g.setFont(small);
         String what = UI_PLAY[uiPlay(p)] + "  " + Synth.SCALE_NAMES[p[Synth.P_SCALE]];
-        outlined(g, what, PAD + bigFont.getAdvance(nt) + 8, sy + 4);
+        g.drawText(what, PAD + bigFont.getAdvance(nt) + 8, sy + 4);
         if (busy) {
             // loader: how much of the render is done
             int pc = Synth.progress();
@@ -430,17 +431,6 @@ public final class SynthScreen extends FullScreen {
             }
         }
         return LOGO[0].length();
-    }
-
-    /** White text with a 1 px black edge, for text drawn over the waveform. */
-    private static void outlined(Graphics g, String t, int x, int y) {
-        g.setColor(BG);
-        g.drawText(t, x - 1, y);
-        g.drawText(t, x + 1, y);
-        g.drawText(t, x, y - 1);
-        g.drawText(t, x, y + 1);
-        g.setColor(FG);
-        g.drawText(t, x, y);
     }
 
     private void drawKeys(Graphics g, String[][] keys, int x, int y, int keyColor) {
