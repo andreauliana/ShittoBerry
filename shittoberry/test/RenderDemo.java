@@ -41,6 +41,9 @@ public class RenderDemo {
                 p[Synth.P_CUTOFF] = 100;
                 p[Synth.P_CRUSH] = 0;
                 p[Synth.P_DRIVE] = 0;
+                p[Synth.P_PLAY] = Synth.PLAY_NOTE; // one voice, dry: pitch only
+                p[Synth.P_SPACE] = 0;
+                p[Synth.P_LFO_DEPTH] = 0;
                 if (e == Synth.E_FM) {
                     p[Synth.P_TIMBRE] = 5; // low index: fundamental stays the strongest partial
                 }

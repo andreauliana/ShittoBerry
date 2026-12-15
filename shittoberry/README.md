@@ -76,53 +76,30 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 
 Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato decisivo**: mandameli dopo la prima prova.
 
-## Armonia (v1.2)
+## Come si usa (v1.4)
 
-La lista parametri è in 4 gruppi, il nome del gruppo è in basso a destra: **SOUND** (ENGINE TIMBRE COLOR), **SHAPE** (ATTACK DECAY LENGTH CUTOFF), **HARMONY** (PLAY SCALE PROG VOICE TUNE STEP), **FX** (DRIVE CRUSH BITS LFO). Spostandosi con C/V la riga di stato spiega il parametro.
+1. **Anteprima**: scegli un preset con `M`, premi un tasto nota. Compare la barra `RENDER n%`, poi senti l'accordo o la progressione nella tonalità del tasto (C = Do, G = Sol). `ENTER` lo risuona subito senza ricalcolo.
+2. **Dadi**: con PROG su `DICE` ogni tasto tira una progressione nuova di 4 accordi (la riga di stato la scrive, es. `DICE I-VI-IV-VII`); `ENTER` ripete la stessa.
+3. **GEN** (`ALT+G`, il tasto `/`): va avanti da solo, nota dopo nota (o accordo dopo accordo), finché non premi `Q` o di nuovo `ALT+G`. Calcola il passo successivo mentre suona quello attuale.
+4. **Rotella**: gira = cambia il valore selezionato; click = SPACE da 5% (un filo d'aria) a 60% (ambient) e risuona.
 
-| Parametro | Valori |
+Tasti: `Z`/`X` ottava (da 2 a 7, in alto `OCT 4`), `C`/`V` su e giù nella lista, `B`/`N` valore, `SPACE` HOLD in loop, `ALT+V` aiuto.
+
+| Gruppo | Parametri |
 |---|---|
-| PLAY | `NOTE`, `CHORD`, `PROG` (progressione), `ARP` (su e giù), `ARP RND` |
-| SCALE | `MINOR`, `DORIAN`, `PENTA` (pentatonica minore), `LYDIAN`. Niente maggiore: si parte dal minore |
-| PROG | `I-VI`, `I-IV`, `I-VII-VI` (cinematica), `II-V-I` (soul/jazz). Gradi della scala: il tasto premuto è la tonalità |
-| VOICE | `TRIAD`, `7TH`, `9TH` (1-3-7-9). Le note restano vicine tra un accordo e l'altro |
-| TUNE | `EQUAL` (temperamento equabile), `JUST` (rapporti puri 5-limit), `PRIME` (serie armonica: 7/4, 11/8, 13/8, 17/16), `ROOTS` (accordo 1 : √2 : √3 : 2) |
+| SOUND | ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TIMBRE, COLOR |
+| SHAPE | ATTACK, DECAY, RELEASE (coda lenta), LENGTH, CUTOFF |
+| HARMONY | PLAY (`NOTE` `CHORD` `PROG` `ARP` `ARP RND`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), PROG (`I-VI` `I-IV` `I-VII-VI` `II-V-I` `DICE`), VOICE (3 o 4 voci al massimo), STEP |
+| FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), DRIVE, CRUSH, BITS, LFO (anche sul filtro) |
 
-Ogni accordo di PROG dura LENGTH. Il render costa circa 63 ms ogni 1000 campioni-voce sull'8707: una progressione di 3 accordi a 4 voci da 0,8 s chiede ~10 s. La riga di stato mostra la stima (`render ~10s...`); **ripremendo la stessa nota con gli stessi parametri il suono riparte subito** (`replay (no render)`), e con HOLD gira in loop.
+- **85 BPM**: in PROG gli accordi durano mezzi battiti interi, il campione è già a tempo. Niente batteria.
+- **Niente basso**: negli accordi le voci sotto il La2 (110 Hz) salgono di un'ottava.
+- **Audio**: WAV mono 16 bit a 16 kHz, tutto sintetizzato dalla CPU (nessun campione salvato). BITS scende fino a 8 bit per la grana.
+- **CPU**: inviluppo ogni 8 campioni, niente divisioni per campione, note comuni tra accordi calcolate una volta; `test/CpuDemo` stima il render di ogni preset sull'8707 (2-7 s).
 
-Preset nuovi: `P SOUL 7TH`, `P CINEMA`, `P HIPHOP`, `P WINCHESTER` (√2, √3), `P PRIME BELLS`.
+### La logica nascosta di GEN
 
-**Ottava**: `Z` / `X` da 0 a 8, il valore è in alto (`OCT 4`).
-
-## v1.3: tempo, coda, eco, loader
-
-- **85 BPM** di base: in PROG ogni accordo dura un numero intero di mezzi battiti (LENGTH mostra `1.5 beat`), così il campione registrato è già a tempo. Niente batteria: l'app resta un generatore di tappeti e accordi.
-- **RELEASE** (gruppo SHAPE): dissolvenza finale morbida, 0 = taglio, 100 = l'ultimo 60% della nota. I preset vecchi la ricevono in automatico (più lunga per i suoni sostenuti).
-- **ECHO** (gruppo FX): eco con ripetizioni sempre più scure, tempo puntato di 1/8 a 85 BPM (529 ms). L'uscita è mono, quindi niente ping-pong; in HOLD l'eco si richiude sul loop senza buchi.
-- **Loader**: durante il render sopra la forma d'onda compare `RENDER 45%` con una barra.
-- Contrasto più alto (nero/bianco), nome del gruppo in basso a destra.
-- CPU: inviluppo calcolato ogni 8 campioni, niente divisioni per campione nel mix (il processore dell'8707 non ha divisione hardware), e nelle progressioni le note in comune tra un accordo e l'altro vengono calcolate una volta sola (5-7 voci invece di 8-12).
-- Tutto il suono è sintetizzato dalla CPU: nell'app non c'è nessun campione WAV salvato.
-
-## GEN: va avanti da solo (v1.3)
-
-`ALT+G` (il tasto `/`) accende GEN: dal tasto premuto parte una passeggiata a dadi che suona una nota (o accordo, progressione, arpeggio: segue PLAY) dopo l'altra, finché non premi `Q` o di nuovo `ALT+G`. Mentre suona una nota calcola la successiva, quindi dopo il primo render non ci sono buchi (se il render dura più della nota, aspetta). Premendo un altro tasto riparte da lì; i parametri si possono cambiare mentre gira.
-
-Cosa tirano i dadi dipende da TUNE:
-
-| TUNE | Mossa |
-|---|---|
-| `ROOTS` | × o ÷ √2, √3, √3/√2 (proporzioni di Winchester) |
-| `PRIME` | un armonico primo sopra la tonalità: 3/2, 5/4, 7/4, 11/8, 13/8, 17/16, 19/16, 23/16 |
-| `EQUAL` / `JUST` | da 1 a 3 gradi della scala su o giù |
-
-Con un 6 la nota nuova diventa la tonalità (modulazione), così il giro deriva lentamente; resta sempre entro un'ottava dal tasto premuto. La riga di stato mostra la mossa (`GEN 5 F3 x sqrt3`). Per droni: LENGTH lunga, ATTACK lento, PLAY CHORD.
-
-## Engine
-
-`SINE` (wavefold) · `PULSE` (PWM) · `SAW` (+sub) · `TRI` (wavefold) · `NOISE` (sample&hold a pitch) · `FM` (2 operatori) · `SUPER` (3 saw detune) · `PLUCK` (Karplus-Strong)
-
-Parametri: TIMBRE, COLOR, LENGTH (0.1-4.1 s), ATTACK, DECAY, CUTOFF (LP 2 poli che si chiude con l'inviluppo), CRUSH (bit + rate), DRIVE.
+Non compare sullo schermo. A ogni tiro GEN considera insieme quattro famiglie di rapporti: radici quadrate (√2, √3, Winchester), sezione aurea (φ, √φ), π (π/2, 4/π) e armonici primi (3/2, 5/4, 7/4, 11/8, 13/8), più i passi di scala. Ogni mossa pesa di più quanto più cade vicino a una nota della scala: le famiglie si incontrano dove sono d'accordo e la passeggiata si muove tra quei punti comuni. La famiglia scelta colora anche l'accordatura dell'accordo (rapporti √, φ, primi, puri o equabili). Con un 6 cambia tonalità; resta sempre entro un'ottava dal tasto.
 
 ## Test desktop
 
@@ -130,7 +107,7 @@ Parametri: TIMBRE, COLOR, LENGTH (0.1-4.1 s), ATTACK, DECAY, CUTOFF (LP 2 poli c
 ./test/run-tests.sh
 ```
 
-Compila `Synth.java`, scrive i WAV in `build/wav/`, fuzz di 3000 render, controllo intonazione per engine, MIDI/TONE e 50.400 passi GEN (più `gen_*.wav` da ascoltare).
+Compila `Synth.java`, scrive i WAV in `build/wav/`, fuzz di 3000 render, controllo intonazione per engine, MIDI/TONE passi GEN (più `gen_*.wav` da ascoltare) e stima dei tempi di render sull'8707.
 Servono `javac` 8+ e `python3` con `numpy`.
 
 ## v1.1: novità

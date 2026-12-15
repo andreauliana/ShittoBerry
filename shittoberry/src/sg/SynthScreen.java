@@ -47,15 +47,15 @@ public final class SynthScreen extends FullScreen {
     private static final int[] ORDER = {
         Synth.P_ENGINE, Synth.P_TIMBRE, Synth.P_COLOR,
         Synth.P_ATTACK, Synth.P_DECAY, Synth.P_RELEASE, Synth.P_LENGTH, Synth.P_CUTOFF,
-        Synth.P_PLAY, Synth.P_SCALE, Synth.P_PROG, Synth.P_VOICE, Synth.P_TUNE, Synth.P_STEP,
-        Synth.P_ECHO, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_BITS, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH, Synth.P_LFO_DEST
+        Synth.P_PLAY, Synth.P_SCALE, Synth.P_PROG, Synth.P_VOICE, Synth.P_STEP,
+        Synth.P_SPACE, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_BITS, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH, Synth.P_LFO_DEST
     };
-    private static final int[] GROUP_START = {0, 3, 8, 14};
+    private static final int[] GROUP_START = {0, 3, 8, 13};
     private static final String[] GROUP_NAMES = {"SOUND", "SHAPE", "HARMONY", "FX"};
 
     /** One-line hint shown when a parameter is selected (indexed by Synth.P_*). */
     private static final String[] HINT = {
-        "ENGINE: the oscillator type",
+        "ENGINE: SINE TRI SQUARE SUPER",
         "TIMBRE: fold / pulse width / sub",
         "COLOR: detune, FM ratio, brightness",
         "LENGTH: how long a note or chord lasts",
@@ -73,9 +73,10 @@ public final class SynthScreen extends FullScreen {
         "BITS: output resolution",
         "PROG: chords; the key you press = key",
         "VOICE: TRIAD, 7TH (soul), 9TH",
-        "TUNE: EQUAL JUST PRIME ROOTS(sqrt2,3)",
+        "TUNE",
         "RELEASE: slow fade at the end (pads)",
-        "ECHO: dotted 1/8 at 85 bpm, darker"
+        "SPACE: reverb + delay (wheel click)",
+        "SEED"
     };
 
     private static final String[] HELP = {
@@ -88,9 +89,10 @@ public final class SynthScreen extends FullScreen {
         "M preset (Shift+M back) R random I init",
         "Q stop   DEL output WAV / MIDI / TONE",
         "ALT+P probe   ESC exit",
-        "PROG: the key you press = the key",
+        "PROG: key = tonality, DICE: new roll",
+        "WHEEL: value   click: SPACE ambient",
         "ALT+G (/)  GEN: plays by itself, dice",
-        " on TUNE: sqrt2 sqrt3, primes, scale",
+        " finds its own way, roll after roll",
         "any key: close"
     };
     private boolean help = false;
@@ -224,7 +226,7 @@ public final class SynthScreen extends FullScreen {
             g.drawRect(4, 4, w - 8, h - 8);
             for (int k = 0; k < HELP.length; k++) {
                 g.setColor(k == 0 ? ACC : (k >= 9 ? ACC2 : FG));
-                g.drawText(HELP[k], 12, 9 + k * 17);
+                g.drawText(HELP[k], 12, 8 + k * 16);
             }
         }
         if (topRow > 0) {
@@ -420,13 +422,18 @@ public final class SynthScreen extends FullScreen {
         private void gen(int n, int g) {
             Gen walk = new Gen(Synth.freq100(n), System.currentTimeMillis());
             int f = walk.current();
-            String move = "start";
             long endAt = 0;
             int count = 0;
             try {
                 while (current(g)) {
                     int[] q = new int[Synth.NPARAMS];
                     System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
+                    if (count > 0) {
+                        q[Synth.P_TUNE] = walk.tune(); // hidden: the walk colours the chord
+                    }
+                    if (isDice(q)) {
+                        q[Synth.P_SEED] = (int) ((System.currentTimeMillis() + count * 7919) % 10000); // new roll each pass
+                    }
                     byte[] out = null;
                     if (audio.needsWav()) {
                         busy = endAt == 0; // loader only for the first note: later ones render while the previous plays
@@ -457,9 +464,9 @@ public final class SynthScreen extends FullScreen {
                             + (long) Synth.totalSamples(q, false) * 1000 / Synth.RATE;
                     count++;
                     publish(out, sc, err != null ? "GEN ERR " + err
-                            : "GEN " + count + " " + Synth.noteName(note) + " " + move);
+                            : "GEN " + count + " " + Synth.noteName(note)
+                            + (isDice(q) ? " " + Synth.diceText(q) : ""));
                     f = walk.next(q);
-                    move = walk.move();
                 }
             } catch (Throwable t) {
                 publish(null, null, "GEN ERR " + t);
@@ -524,6 +531,8 @@ public final class SynthScreen extends FullScreen {
                 }
                 if (err != null) {
                     m = name + " ERR " + err;
+                } else if (isDice(q)) {
+                    m = "DICE " + Synth.diceText(q) + "  " + m;
                 }
                 publish(out, sc, m);
             } catch (Throwable t) {
@@ -534,8 +543,25 @@ public final class SynthScreen extends FullScreen {
 
     // ------------------------------------------------------------------ input
 
+    private static boolean isDice(int[] q) {
+        return q[Synth.P_PLAY] == Synth.PLAY_PROG && q[Synth.P_PROG] == Synth.PROG_DICE;
+    }
+
     private void change(int delta) {
         int i = ORDER[sel];
+        if (i == Synth.P_ENGINE) {
+            // only the simple sources: SINE TRI SQUARE SUPER
+            int[] ch = Synth.ENGINE_CHOICES;
+            int at = 0;
+            for (int k = 0; k < ch.length; k++) {
+                if (ch[k] == p[i]) {
+                    at = k;
+                }
+            }
+            at += delta > 0 ? 1 : -1;
+            p[i] = ch[at < 0 ? 0 : (at >= ch.length ? ch.length - 1 : at)];
+            return;
+        }
         int max = Synth.PARAM_MAX[i];
         int v = p[i] + delta;
         if (v < 0) {
@@ -606,6 +632,9 @@ public final class SynthScreen extends FullScreen {
         int off = noteOffset(c);
         if (off >= 0) {
             lastNote = 12 * (octave + 1) + off;
+            if (p[Synth.P_PLAY] == Synth.PLAY_PROG && p[Synth.P_PROG] == Synth.PROG_DICE) {
+                p[Synth.P_SEED] = (rnd.nextInt() >>> 1) % 10000; // every key = a new roll; ENTER replays it
+            }
             if (lastNote > Synth.MAX_NOTE) {
                 lastNote = Synth.MAX_NOTE;
             }
@@ -615,12 +644,12 @@ public final class SynthScreen extends FullScreen {
         int step = (PARAM_FINE(ORDER[sel])) ? 1 : 5;
         switch (c) {
             case 'z':
-                if (octave > 0) {
+                if (octave > 2) {
                     octave--;
                 }
                 break;
             case 'x':
-                if (octave < 8) {
+                if (octave < 7) {
                     octave++;
                 }
                 break;
@@ -740,10 +769,12 @@ public final class SynthScreen extends FullScreen {
         invalidate();
     }
 
-    /** Wheel click: play last note again. */
+    /** Wheel click: SPACE on / off (5% air or 60% ambient), then play again. */
     private void wheelClick(int time) {
         if (!duplicate(time)) {
+            p[Synth.P_SPACE] = (p[Synth.P_SPACE] < 30) ? 60 : 5;
             trigger();
+            msg = "SPACE " + p[Synth.P_SPACE] + "%" + (p[Synth.P_SPACE] > 30 ? " ambient" : "");
         }
     }
 
