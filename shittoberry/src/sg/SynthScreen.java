@@ -125,6 +125,7 @@ public final class SynthScreen extends FullScreen {
     private String flash = null;           // SAVE / LOAD feedback: a short lime sweep
     private int flashFrame = 0;
     private java.util.TimerTask flashTask;
+    private String armedTag = null;        // CAP held / pressed: "SAVE", ALT: "LOAD" (waits for the number)
     private int pendingSeed = 0;           // ARM walk of a loaded INT slot: the next SPACE replays it
     private Memory mem;
     private volatile boolean busy = false; // a render is running: show the loader
@@ -339,7 +340,15 @@ public final class SynthScreen extends FullScreen {
 
         String gn = GROUP_NAMES[groupOf(sel)];
         int gw = small.getAdvance(gn);
-        if (flash != null) {
+        if (flash == null && armedTag != null) {
+            // CAP / ALT is down: the tag waits, outlined, for the number
+            int tw = small.getAdvance(armedTag) + 8;
+            int tx = w - PAD - tw;
+            g.setColor(LIME);
+            g.drawRect(tx, msgY - 1, tw, 14);
+            g.drawText(armedTag, tx + 4, msgY);
+            gw = tw;
+        } else if (flash != null) {
             // SAVE / LOAD: a small lime tag where the group name sits; it fills in, then blinks off
             int tw = small.getAdvance(flash) + 8;
             int th = 14; // small font is 11 px
@@ -1096,7 +1105,23 @@ public final class SynthScreen extends FullScreen {
         return -1;
     }
 
+    // KeypadListener status bits (low 16 bits of a keycode): written out, no extra class at run time
+    private static final int ST_ALT = 0x0001;
+    private static final int ST_SHIFT = 0x0002;
+
+    /** CAP or ALT pressed (or let go): light the SAVE / LOAD tag before the number comes. */
+    protected boolean keyStatus(int keycode, int time) {
+        int st = keycode & 0xFFFF;
+        String t = ((st & ST_ALT) != 0) ? "LOAD" : (((st & ST_SHIFT) != 0) ? "SAVE" : null);
+        if (t == null ? armedTag != null : !t.equals(armedTag)) {
+            armedTag = t;
+            invalidate();
+        }
+        return false;
+    }
+
     protected boolean keyChar(char key, int st, int time) {
+        armedTag = null;
         if (key >= '1' && key <= '9') { // ALT + W E R S D F Z X C: LOAD
             memory(key - '1', true);
             invalidate();

@@ -127,7 +127,7 @@ Ogni suono va calcolato prima di partire (circa 63 ms ogni 1000 campioni-voce su
 
 Nove posti, salvati sul telefono (RecordStore MIDP, niente firma; `sign-test.bat` lo controlla con `P12_RecordStore`).
 - **SAVE**: `CAP` + il tasto del numero (W E R S D F Z X C = 1..9) salva il suono attuale in INT n, sempre, sopra quello che c'era (la riga di stato scrive `SAVED INT n`). Salva tutti i parametri, la nota, il tiro di PROG e, se ARM è acceso, la passeggiata.
-- Su SAVE e LOAD compare per meno di un secondo un piccolo tag lime `SAVE` / `LOAD` a destra della riga di stato (al posto di SOUND / FX / COMPOSE).
+- Appena premi CAP compare a destra della riga di stato un tag `SAVE` vuoto (con ALT un tag `LOAD`), che aspetta il numero. Su SAVE e LOAD poi il tag si riempie per meno di un secondo: `SAVE` / `LOAD` a destra della riga di stato (al posto di SOUND / FX / COMPOSE).
 - **LOAD**: `ALT+1..9` carica INT n e lo suona subito; poi i tasti nota lo suonano in altre tonalità.
 - I posti pieni compaiono anche in fondo alla riga PRESET (`ENTER` o `B`/`N`). In PROG i tasti **trasportano** gli stessi accordi invece di tirarne di nuovi; `Q` libera.
 
