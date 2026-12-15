@@ -121,6 +121,10 @@ public final class SynthScreen extends FullScreen {
     private int lastNote = 60;
     private boolean hold = false;
     private boolean genOn = false;
+    private boolean noteFresh = true;      // a key was pressed: show the big note until its sound starts
+    private long noteShownAt = 0;          // ...then for NOTE_MS more, and the waveform is left alone
+    private boolean noteWasVisible = true;
+    private static final int NOTE_MS = 3000;
     private boolean orchestra = false;     // ALT+G: ARM also changes instrument now and then
     private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
     private boolean diceLock = false;      // after a recall: keys transpose the stored roll
@@ -189,7 +193,7 @@ public final class SynthScreen extends FullScreen {
                         }
                     }
                 }
-                if (busy) {
+                if (busy || noteWasVisible != noteVisible()) {
                     app.invokeLater(new Runnable() {
                         public void run() {
                             invalidate();
@@ -198,6 +202,10 @@ public final class SynthScreen extends FullScreen {
                 }
             }
         }, 300, 300);
+    }
+
+    private boolean noteVisible() {
+        return noteFresh || System.currentTimeMillis() - noteShownAt < NOTE_MS;
     }
 
     /** "HH:MM" and, if the build has it, the battery level. */
@@ -319,13 +327,18 @@ public final class SynthScreen extends FullScreen {
             g.drawLine(x, mid - av, x, mid + av);
         }
         // the note you played, large, over the waveform (with what it plays: chord, prog, arp...)
-        g.setFont(bigFont);
-        String nt = Synth.noteName(lastNote);
-        g.setColor(FG); // plain white, no edge (Andrea's choice)
-        g.drawText(nt, PAD, sy + 2);
+        // shown when a key is pressed, gone a few seconds after the sound starts: then only the waves
+        noteWasVisible = noteVisible();
+        if (noteWasVisible) {
+            g.setFont(bigFont);
+            String nt = Synth.noteName(lastNote);
+            g.setColor(FG); // plain white, no edge (Andrea's choice)
+            g.drawText(nt, PAD, sy + 2);
+            g.setFont(small);
+            String what = UI_PLAY[uiPlay(p)] + "  " + Synth.SCALE_NAMES[p[Synth.P_SCALE]];
+            g.drawText(what, PAD + bigFont.getAdvance(nt) + 8, sy + 4);
+        }
         g.setFont(small);
-        String what = UI_PLAY[uiPlay(p)] + "  " + Synth.SCALE_NAMES[p[Synth.P_SCALE]];
-        g.drawText(what, PAD + bigFont.getAdvance(nt) + 8, sy + 4);
         if (busy) {
             // loader: how much of the render is done
             int pc = Synth.progress();
@@ -500,6 +513,7 @@ public final class SynthScreen extends FullScreen {
         int[] q = new int[Synth.NPARAMS];
         System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
         worker.request(genOn ? Worker.GEN : Worker.PLAY, lastNote, q, hold);
+        noteFresh = true;
         msg = genOn ? "ARM start..." : "render...";
         invalidate();
     }
@@ -516,6 +530,10 @@ public final class SynthScreen extends FullScreen {
             public void run() {
                 if (newWav != null) {
                     System.arraycopy(newScope, 0, scope, 0, scope.length);
+                }
+                if (noteFresh) { // the sound has started (or MIDI / TONE played it): count from now
+                    noteFresh = false;
+                    noteShownAt = System.currentTimeMillis();
                 }
                 msg = newMsg;
                 invalidate();
