@@ -882,12 +882,14 @@ public final class SynthScreen extends FullScreen {
         invalidate();
     }
 
-    /** Wheel click: SPACE on / off (5% air or 60% ambient), then play again. */
+    /** Wheel click: SPACE in three steps (5% air, 50% ambient, 95% extreme), then play again. */
     private void wheelClick(int time) {
         if (!duplicate(time)) {
-            p[Synth.P_SPACE] = (p[Synth.P_SPACE] < 30) ? 60 : 5;
+            int sp = p[Synth.P_SPACE];
+            sp = (sp < 25) ? 50 : (sp < 75 ? 95 : 5); // 5% air -> 50% ambient -> 95% extreme -> 5%
+            p[Synth.P_SPACE] = sp;
             trigger();
-            msg = "SPACE " + p[Synth.P_SPACE] + "%" + (p[Synth.P_SPACE] > 30 ? " ambient" : "");
+            msg = "SPACE " + sp + "%" + (sp == 5 ? " air" : (sp == 50 ? " ambient" : " extreme"));
         }
     }
 

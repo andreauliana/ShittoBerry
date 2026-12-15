@@ -64,7 +64,7 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 | `C` / `V` | Parametro precedente/successivo |
 | `B` / `N` | Valore -/+ (passo 5, ENGINE passo 1) |
 | Wheel (rotazione) | Valore ±1 |
-| Wheel (click) | SPACE 5% ↔ 60% (ambient) e risuona |
+| Wheel (click) | SPACE a tre passi: 5% aria → 50% ambient → 95% estremo, e risuona |
 | `Invio` | Rigioca l'ultima nota |
 | `Spazio` | HOLD: suono in loop, per campionare toni lunghi |
 | `Q` | Stop |
@@ -81,7 +81,7 @@ Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato dec
 1. **Anteprima**: scegli il preset dalla prima riga della lista (PRESET, con `B`/`N` o la rotella) o con `M`, premi un tasto nota. Compare la barra `RENDER n%`, poi senti l'accordo o la progressione nella tonalità del tasto (C = Do, G = Sol). `ENTER` lo risuona subito senza ricalcolo.
 2. **Dadi**: con PROG su `DICE` ogni tasto tira una progressione nuova di 4 accordi (la riga di stato la scrive, es. `DICE I-VI-IV-VII`); `ENTER` ripete la stessa.
 3. **GEN** (`ALT+G`, il tasto `/`): va avanti da solo, nota dopo nota (o accordo dopo accordo), finché non premi `Q` o di nuovo `ALT+G`. Calcola il passo successivo mentre suona quello attuale.
-4. **Rotella**: gira = cambia il valore selezionato; click = SPACE da 5% (un filo d'aria) a 60% (ambient) e risuona.
+4. **Rotella**: gira = cambia il valore selezionato; click = SPACE a tre passi, 5% (aria) → 50% (ambient) → 95% (estremo), e risuona.
 
 In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `M` preset, `SPACE` loop, `Q` stop), a destra a parte le funzioni con ALT (`ALT+G` gen, `ALT+1-9` memoria, `Q` poi `ALT+n` salva sopra, click della rotella = SPACE ambient). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `ENTER` risuona, `R` suono casuale, `I` init, `DEL` uscita audio, `ESC` esce.
 
