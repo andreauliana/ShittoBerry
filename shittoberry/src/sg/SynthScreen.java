@@ -119,6 +119,9 @@ public final class SynthScreen extends FullScreen {
     private final java.util.Timer ticker = new java.util.Timer();
     private String msg = "PLAY: keys A-L, sharps W E T Y U O P";
     private int lastWheelTime = -1;
+    private volatile String status = "";  // top bar centre: clock and battery, e.g. "20:14  87%"
+    private Object battery;                // sg.Battery if the build has it (no signature needed)
+    private int ticks;
 
     private final Worker worker = new Worker();
     private final Application app;
@@ -147,10 +150,30 @@ public final class SynthScreen extends FullScreen {
         } catch (Throwable t) {
             mem = null; // no RecordStore: no memory slots
         }
+        try {
+            battery = Class.forName("sg.Battery").newInstance(); // left out of the build if it needs a signature
+        } catch (Throwable t) {
+            battery = null;
+        }
+        status = readStatus();
         worker.start();
-        // repaints the loader while a render runs (the worker thread is busy computing)
+        // repaints the loader while a render runs (the worker thread is busy computing),
+        // and the clock / battery every 6 s if they changed
         ticker.schedule(new java.util.TimerTask() {
             public void run() {
+                if (++ticks % 20 == 0) {
+                    String st = readStatus();
+                    if (!st.equals(status)) {
+                        status = st;
+                        if (!busy) {
+                            app.invokeLater(new Runnable() {
+                                public void run() {
+                                    invalidate();
+                                }
+                            });
+                        }
+                    }
+                }
                 if (busy) {
                     app.invokeLater(new Runnable() {
                         public void run() {
@@ -160,6 +183,16 @@ public final class SynthScreen extends FullScreen {
                 }
             }
         }, 300, 300);
+    }
+
+    /** "HH:MM" and, if the build has it, the battery level. */
+    private String readStatus() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int hh = c.get(java.util.Calendar.HOUR_OF_DAY);
+        int mm = c.get(java.util.Calendar.MINUTE);
+        String t = (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+        String b = (battery == null) ? "" : battery.toString();
+        return b.length() == 0 ? t : t + "   " + b;
     }
 
     // ------------------------------------------------------------------ drawing
@@ -178,7 +211,16 @@ public final class SynthScreen extends FullScreen {
         String nn = (genOn ? "GEN " : "") + audio.name() + " OCT " + octave + " " + Synth.noteName(lastNote)
                 + (hold ? " HOLD" : "");
         g.setColor(FG);
-        g.drawText(nn, w - 6 - small.getAdvance(nn), 3);
+        int nx = w - 6 - small.getAdvance(nn);
+        g.drawText(nn, nx, 3);
+        // clock and battery, small and grey, in the middle (only if it fits between the two)
+        String st = status;
+        int sw = small.getAdvance(st);
+        int sx = (w - sw) / 2;
+        if (sx > 6 + small.getAdvance("SHITTOBERRY") + 8 && sx + sw < nx - 8) {
+            g.setColor(HELP_LABEL);
+            g.drawText(st, sx, 3);
+        }
 
         int y = TOP;
         if (sel < topRow) {

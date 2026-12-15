@@ -34,6 +34,8 @@ Se anche con 4.1.0 compare lo stesso errore, usa `build.bat lite` (niente MMAPI,
 
 L'app non deve usare API che richiedono la firma RIM (i server di firma non esistono più). Su OS 4.1 `net.rim.device.api.system.Display` la richiede (chiave RRT): si usano `getWidth()`/`getHeight()` dello schermo. Per controllare una nuova API: `sign-test.bat` (un `.cod` di prova per API, `NEEDS SIGNATURE` se rapc scrive il `.csl`).
 
+Barra in alto: al centro, in piccolo, ora (HH:MM) e batteria. La batteria usa `DeviceInfo.getBatteryLevel()`: `build.bat` prova prima `test/sign/P13_Battery.java` e la include solo se rapc non chiede la firma, altrimenti scrive `Battery: needs a signature` e resta solo l'ora. A destra resta l'area che risponde ai tasti (uscita, ottava, nota).
+
 ## Uscite audio
 
 | Nome | API | Suono |
