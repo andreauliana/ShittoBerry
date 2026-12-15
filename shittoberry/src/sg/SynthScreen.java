@@ -279,9 +279,14 @@ public final class SynthScreen extends FullScreen {
             y += ROW_H;
         }
 
+        // end of the list: a marked 2 px line, violet when the last row is on screen
+        boolean atEnd = topRow + VISIBLE >= ORDER.length;
+        g.setColor(atEnd ? ACC : DIM);
+        g.fillRect(0, y + 1, w, 2);
+
         int helpTop = h - Math.max(KEYS_LEFT.length, KEYS_RIGHT.length) * HELP_LH - 4;
         int msgY = helpTop - 18;
-        int sy = y + 4;
+        int sy = y + 5;
         int sh = msgY - 4 - sy;
         int mid = sy + sh / 2;
         g.setColor(PANEL);
@@ -331,8 +336,11 @@ public final class SynthScreen extends FullScreen {
         if (topRow > 0) {
             g.drawText("^", w - 10, TOP);
         }
-        if (topRow + VISIBLE < ORDER.length) {
+        if (!atEnd) {
             g.drawText("v", w - 10, TOP + (VISIBLE - 1) * ROW_H);
+        } else {
+            g.setColor(ACC);
+            g.drawText("END", w - 6 - small.getAdvance("END"), TOP + (VISIBLE - 1) * ROW_H + 2);
         }
     }
 
