@@ -97,7 +97,8 @@ public final class SynthScreen extends FullScreen {
     private static final String[][] KEYS_RIGHT = {
         {"ALT+G", "gen: auto idea"},
         {"ALT+L", "loop same"},
-        {"ALT+1-9", "save MY 1-9"},
+        {"ALT+1-9", "load MY n"},
+        {"R, ALT+n", "save MY n"},
         {"M", "play again"},
         {"WHEEL", "click: space"}
     };
@@ -115,6 +116,7 @@ public final class SynthScreen extends FullScreen {
     private boolean genOn = false;
     private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
     private boolean diceLock = false;      // after a recall: keys transpose the stored roll
+    private boolean saveNext = false;      // R pressed: the next ALT+n saves
     private int pendingSeed = 0;           // ARM walk of a loaded MY slot: the next SPACE replays it
     private Memory mem;
     private volatile boolean busy = false; // a render is running: show the loader
@@ -274,7 +276,7 @@ public final class SynthScreen extends FullScreen {
             y += ROW_H;
         }
 
-        int helpTop = h - KEYS_LEFT.length * HELP_LH - 4;
+        int helpTop = h - Math.max(KEYS_LEFT.length, KEYS_RIGHT.length) * HELP_LH - 4;
         int msgY = helpTop - 18;
         int sy = y + 4;
         int sh = msgY - 4 - sy;
@@ -797,14 +799,30 @@ public final class SynthScreen extends FullScreen {
     // ------------------------------------------------------------------ input
 
     /** ALT+1..9: save the current sound into MY n (it then shows in the PRESET list). */
-    private void memory(int s) {
+    /**
+     * ALT+1..9: LOAD MY n and play it. An empty slot saves the current sound instead.
+     * R then ALT+n: SAVE into MY n, also over a full one.
+     */
+    private void memory(int s, boolean save) {
         if (mem == null) {
             msg = "MEMORY not available";
             return;
         }
-        mem.put(s, p, lastNote, genOn ? genSeed : 0);
-        preset = Synth.PRESET_MAX + 1 + mySlotsBefore(s);
-        msg = "saved MY " + (s + 1) + (genOn ? " (with ARM walk)" : "") + ": M or PRESET to load";
+        if (save || !mem.full(s)) {
+            mem.put(s, p, lastNote, genOn ? genSeed : 0);
+            preset = Synth.PRESET_MAX + 1 + mySlotsBefore(s);
+            msg = "SAVED MY " + (s + 1) + (genOn ? " (with ARM walk)" : "") + "  ALT+" + (s + 1) + " loads it";
+            return;
+        }
+        boolean wasOn = genOn;
+        setPreset(Synth.PRESET_MAX + 1 + mySlotsBefore(s)); // LOAD
+        if (wasOn || pendingSeed != 0) {
+            genOn = true; // saved with ARM: walks again from the saved note
+            genSeed = pendingSeed != 0 ? pendingSeed : genSeed;
+            pendingSeed = 0;
+        }
+        trigger();
+        msg = "LOADED MY " + (s + 1) + (genOn ? " ARM" : "") + "  keys play it";
     }
 
     /** Presets, then the MY slots that hold a sound. */
@@ -993,8 +1011,10 @@ public final class SynthScreen extends FullScreen {
     }
 
     protected boolean keyChar(char key, int st, int time) {
+        boolean save = saveNext;
+        saveNext = false;
         if (key >= '1' && key <= '9') { // ALT + W E R S D F Z X C
-            memory(key - '1');
+            memory(key - '1', save);
             invalidate();
             return true;
         }
@@ -1040,10 +1060,9 @@ public final class SynthScreen extends FullScreen {
             case 'n':
                 change(step);
                 break;
-            case 'r':
-                diceLock = false;
-                Synth.randomize(p, rnd);
-                msg = "RANDOM";
+            case 'r': // R = record: the next ALT+1..9 saves there (also over a full slot)
+                saveNext = true;
+                msg = "SAVE: now ALT+1..9 (other key cancels)";
                 break;
             case 'i':
                 diceLock = false;

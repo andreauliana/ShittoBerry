@@ -73,7 +73,8 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 | `ALT+G` | GEN: guarda il suono attuale e avvia un'idea generativa adatta (con ARM) |
 | `ALT+L` | Loop dello stesso suono, per campionare toni lunghi |
 | `Q` | Stop |
-| `R` | Preset casuale |
+| `R` poi `ALT+1..9` | Salva in MY n |
+| `ALT+1..9` | Carica MY n (vuoto: salva) |
 | `I` | Reset parametri |
 | `DEL` | Cambia uscita audio: WAV → MIDI → TONE |
 | `ALT+P` | Probe: RAM, uscite audio, tempi di render |
@@ -122,8 +123,9 @@ Ogni suono va calcolato prima di partire (circa 63 ms ogni 1000 campioni-voce su
 ### I tuoi suoni: MY 1-9
 
 Nove posti, salvati sul telefono (RecordStore MIDP, niente firma; `sign-test.bat` lo controlla con `P12_RecordStore`).
-- `ALT+1..9` salva il suono attuale in MY n (sovrascrive): tutti i parametri, la nota, il tiro di PROG e, se GEN è acceso, il seme della passeggiata.
-- I posti pieni compaiono in fondo alla riga PRESET (dopo i preset, `ENTER` o `B`/`N`). Caricato un MY, premi un tasto nota per suonarlo, `M` suona la nota salvata. In PROG i tasti **trasportano** gli stessi accordi in un'altra tonalità invece di tirarne di nuovi; `Q` libera. Se era salvato con ARM acceso, `SPACE` rifà la stessa passeggiata.
+- **LOAD**: `ALT+1..9` carica MY n e lo suona subito; poi i tasti nota lo suonano in altre tonalità. Su un posto **vuoto** invece salva lì il suono attuale.
+- **SAVE**: `R` e poi `ALT+1..9` salva in MY n, anche sopra un posto pieno (la riga di stato scrive `SAVED MY n`). Salva tutti i parametri, la nota, il tiro di PROG e, se ARM è acceso, la passeggiata.
+- I posti pieni compaiono anche in fondo alla riga PRESET (`ENTER` o `B`/`N`). In PROG i tasti **trasportano** gli stessi accordi invece di tirarne di nuovi; `Q` libera.
 
 ### La nota root
 
