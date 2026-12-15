@@ -337,27 +337,28 @@ public final class SynthScreen extends FullScreen {
             g.drawText("RENDER " + pc + "%", 20, mid - 12 - 1);
         }
 
-        if (flash != null) {
-            // SAVE / LOAD: a lime tag that opens from the middle, holds, and closes (about half a second)
-            int f = flashFrame;
-            int fw = small.getAdvance(flash) + 24;
-            int open = (f < 4) ? fw * (f + 1) / 4 : (f < FLASH_FRAMES - 3 ? fw : fw * (FLASH_FRAMES - f) / 4);
-            int fh = 22;
-            g.setColor(LIME);
-            g.fillRect((w - open) / 2, mid - fh / 2, open, fh);
-            if (f >= 2 && f < FLASH_FRAMES - 2) {
-                g.setColor(BG);
-                g.drawText(flash, (w - fw) / 2 + 12, mid - fh / 2 + 4);
-            }
-            // a thin line that runs out to both edges, once
-            int run = w / 2 * Math.min(f + 1, 6) / 6;
-            g.fillRect(w / 2 - run, mid + fh / 2 + 3, 2 * run, 2);
-        }
-
-        g.setColor(ACC2);
         String gn = GROUP_NAMES[groupOf(sel)];
         int gw = small.getAdvance(gn);
-        g.drawText(gn, w - PAD - gw, msgY);
+        if (flash != null) {
+            // SAVE / LOAD: a small lime tag where the group name sits; it fills in, then blinks off
+            int tw = small.getAdvance(flash) + 8;
+            int th = 14; // small font is 11 px
+            int tx = w - PAD - tw;
+            int f = flashFrame;
+            g.setColor(LIME);
+            if (f < 3) {
+                g.drawRect(tx, msgY - 1, tw, th); // outline first
+                g.drawText(flash, tx + 4, msgY);
+            } else if (f < FLASH_FRAMES - 2 || (f & 1) == 0) {
+                g.fillRect(tx, msgY - 1, tw, th);
+                g.setColor(BG);
+                g.drawText(flash, tx + 4, msgY);
+            }
+            gw = tw;
+        } else {
+            g.setColor(ACC2);
+            g.drawText(gn, w - PAD - gw, msgY);
+        }
         g.setColor(FG);
         g.drawText(msg, PAD, msgY, 0, w - 3 * PAD - gw); // clipped before the group name
 
@@ -853,7 +854,7 @@ public final class SynthScreen extends FullScreen {
     // the keys that carry 1..9 with ALT on the 8700 QWERTY (CAP + the same key saves)
     private static final String NUM_KEYS = "WERSDFZXC";
 
-    private static final int FLASH_FRAMES = 12; // x 45 ms
+    private static final int FLASH_FRAMES = 16; // x 45 ms, about 0.7 s
 
     /** Starts the short SAVE / LOAD animation (its own timer, so it runs even while a render is busy). */
     private void startFlash(String text) {
@@ -895,7 +896,7 @@ public final class SynthScreen extends FullScreen {
             mem.put(s, p, lastNote, genOn ? genSeed : 0);
             preset = Synth.PRESET_MAX + 1 + mySlotsBefore(s);
             msg = "SAVED INT " + (s + 1) + (genOn ? " (with ARM walk)" : "") + "  ALT+" + (s + 1) + " loads it";
-            startFlash("SAVE " + (s + 1));
+            startFlash("SAVE");
             return;
         }
         boolean wasOn = genOn;
@@ -907,7 +908,7 @@ public final class SynthScreen extends FullScreen {
         }
         trigger();
         msg = "LOADED INT " + (s + 1) + (genOn ? " ARM" : "") + "  keys play it";
-        startFlash("LOAD " + (s + 1));
+        startFlash("LOAD");
     }
 
     /** Presets, then the INT slots that hold a sound. */
