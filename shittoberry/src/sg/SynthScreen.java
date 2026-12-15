@@ -19,7 +19,7 @@ public final class SynthScreen extends FullScreen {
     private static final int TRACK = 0x3A4450;
     private static final int FG = 0xFFFFFF;
     private static final int DIM = 0xB4BCC6;
-    private static final int ACC = 0xFF5A36;
+    private static final int ACC = 0xB388FF; // light violet: readable on black
     private static final int ACC2 = 0x36D1A8;
 
     // Ableton-style piano: white keys on A..L, black keys on W E T Y U O P
