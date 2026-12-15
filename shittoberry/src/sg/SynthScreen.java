@@ -104,7 +104,7 @@ public final class SynthScreen extends FullScreen {
         {"ALT+L", "loop same"},
         {"ALT+1-9", "SAVE INT n"},
         {"Q, ALT+n", "LOAD INT n"},
-        {"M", "play again"},
+        {"R", "repeat"},
         {"WHEEL", "click: space"}
     };
     private static final int HELP_LH = 11; // line height of the bottom help
@@ -991,7 +991,7 @@ public final class SynthScreen extends FullScreen {
         octave = Math.max(2, Math.min(7, lastNote / 12 - 1));
         diceLock = p[Synth.P_PLAY] == Synth.PLAY_PROG; // the saved chords stay: keys transpose them
         pendingSeed = mem.genSeed(s);
-        msg = "INT " + (s + 1) + ": play a key, M = " + Synth.noteName(lastNote)
+        msg = "INT " + (s + 1) + ": play a key, R = " + Synth.noteName(lastNote)
                 + (pendingSeed != 0 ? ", SPACE its ARM" : "");
     }
 
@@ -1057,7 +1057,7 @@ public final class SynthScreen extends FullScreen {
         if (off >= 0) {
             lastNote = 12 * (octave + 1) + off;
             if (!diceLock && p[Synth.P_PLAY] == Synth.PLAY_PROG) {
-                p[Synth.P_SEED] = (rnd.nextInt() >>> 1) % 10000; // every key = new chords; M replays them
+                p[Synth.P_SEED] = (rnd.nextInt() >>> 1) % 10000; // every key = new chords; R replays them
             }
             if (lastNote > Synth.MAX_NOTE) {
                 lastNote = Synth.MAX_NOTE;
@@ -1096,19 +1096,16 @@ public final class SynthScreen extends FullScreen {
             case 'n':
                 change(step);
                 break;
-            case 'r':
-                diceLock = false;
-                Synth.randomize(p, rnd);
-                msg = "RANDOM";
-                break;
+            case 'r': // R = repeat: plays the last note again (top row, far from B / N)
+                trigger();
+                return true;
             case 'i':
                 diceLock = false;
                 preset = 0;
                 Synth.loadPreset(p, 0);
                 msg = "INIT";
                 break;
-            case 'm': // next to B / N: only replays, a slip changes nothing
-                trigger();
+            case 'm': // next to B / N: does nothing, so a slip changes nothing
                 return true;
             case '@': // ALT+P (P alone is a note)
                 worker.request(Worker.PROBE, 0, null, false);
