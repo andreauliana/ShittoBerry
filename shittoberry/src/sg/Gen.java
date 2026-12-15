@@ -12,7 +12,7 @@ import java.util.Random;
  * - TIME AND FORM: sqrt2, sqrt3 (Winchester) and the golden section phi, as equals. They stretch how
  *   long each event lasts (always whole half beats at 85 BPM), and move the filter and the
  *   space by those proportions, so the carpet breathes without a regular pattern.
- * - Chords stay in equal temperament most of the time; sometimes just or prime intonation.
+ * - Tuning is the sound's own (the preset's); the walk does not change it (simpler, never odd).
  * Rarely (about 1 in 12) the key moves by a fifth or a fourth. The walk never leaves
  * the pressed key +- 1 octave, and the key stays within a tritone (sqrt2) of it. Pure Java and integer only; also used by the desktop test.
  */
@@ -31,7 +31,6 @@ public final class Gen {
     private final int home;   // the pressed key, frequency x100
     private int key;          // current key (moves rarely, by a fifth or fourth)
     private int f;            // current note, frequency x100
-    private int tune;         // chord tuning for the current step
     private int deg;          // scale degree of f in the current key
     private String move = "start";
     private final int[] recent = new int[3]; // last notes: the walk avoids going straight back
@@ -53,10 +52,6 @@ public final class Gen {
         return key;
     }
 
-    /** Chord tuning for the current note (hidden). */
-    public int tune() {
-        return tune;
-    }
 
     /** What the last roll did (for the desktop test, not shown on the phone). */
     public String move() {
@@ -128,8 +123,6 @@ public final class Gen {
         recent[0] = prev;
         f = nf;
         move = (down ? "/ " : "x ") + NOTE_TEXT[k];
-        int t = dice(8);
-        tune = (t == 0) ? 2 : (t <= 2 ? 1 : 0); // prime 1/8, just 1/4, equal the rest
         if (dice(12) == 0) {
             // modulation, but only to a close key: a fifth up or down
             key = foldKey(dice(2) == 0 ? key * 3 / 2 : key * 2 / 3);

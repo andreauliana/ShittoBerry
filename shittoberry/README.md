@@ -73,8 +73,8 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 | `ALT+G` | GEN: guarda il suono attuale e avvia un'idea generativa adatta (con ARM) |
 | `ALT+L` | Loop dello stesso suono, per campionare toni lunghi |
 | `Q` | Stop |
-| `ALT+1..9` | SAVE in INT n (sovrascrive) |
-| `Q` poi `ALT+1..9` | LOAD di INT n |
+| `ALT+1..9` | LOAD di INT n (menu secondario = carica) |
+| `CAP+W E R S D F Z X C` | SAVE in INT 1..9 (sovrascrive; CAP anche premuto e rilasciato prima) |
 | `I` | Reset parametri |
 | `DEL` | Cambia uscita audio: WAV → MIDI → TONE |
 | `ALT+P` | Probe: RAM, uscite audio, tempi di render |
@@ -90,7 +90,7 @@ Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato dec
 4. **GEN** (`ALT+G`): guarda lo strumento che hai adesso e sceglie un'idea, poi la fa partire con ARM. Suoni lenti (attacco o release lunghi, SINE/SUPER) → più spesso PAD (accordi ricchi a 4-5 voci, coda lunga, più spazio); suoni corti (SQUARE/TRI, attacco rapido) → più spesso ARP; altrimenti CHORDS o MELODY (note singole). È un tiro di dadi pesato, quindi lo stesso suono può avere un'altra idea la volta dopo. Cambia PLAY, VOICES, LENGTH, RELEASE e SPACE, e li vedi nella lista. SPACE o Q fermano. Ogni passo suona come loop continuo finché il successivo non è pronto, quindi non ci sono silenzi anche se il calcolo è lento; i cambi cadono sui mezzi battiti a 85 BPM. Evita di tornare sulle ultime 3 note (meno del 2% di ritorni nei test).
 4. **Rotella**: gira = cambia il valore selezionato; click = SPACE a tre passi, 5% (aria) → 50% (ambient) → 95% (estremo), e risuona.
 
-In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` arm, `Q` stop), a destra le funzioni a parte (`ALT+G` gen, `ALT+L` loop dello stesso suono, `ALT+1-9` salva in INT 1-9, `R` risuona, click della rotella = SPACE). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `R` risuona, `I` init, `DEL` uscita audio, `ESC` esce.
+In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` arm, `Q` stop), a destra le funzioni a parte (`ALT+G` gen, `ALT+L` loop dello stesso suono, `ALT+1-9` carica INT 1-9, `CAP+1-9` salva, `R` risuona, click della rotella = SPACE). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `R` risuona, `I` init, `DEL` uscita audio, `ESC` esce.
 
 La lista ha due parti: prima il **timbro**, poi il **motore** che compone dalla nota che premi.
 
@@ -100,7 +100,7 @@ La lista ha due parti: prima il **timbro**, poi il **motore** che compone dalla 
 | FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), DRIVE, CRUSH, LFO RATE / DEPTH |
 | COMPOSE (nomi in verde) | PLAY (`NOTE` `CHORD` `PROG` `ARP`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5) |
 
-**I preset sono solo timbro**: motore, tono, inviluppo, filtro, effetti (e il colore d'accordatura nascosto). Non toccano PLAY, SCALE, VOICES né gli accordi: scegli tu armonia e modo, il preset cambia solo il suono. 13 preset, lettera = carattere: A ambient, D drone, K keys, S strings, T morbido, X brillante, R retro, I industrial (INIT, A FOG PAD, A GLASS AIR, A SLOW TIDE, D CATHEDRAL, K SOUL SQUARE, S CINEMA, S WARM, T SOFT TRI, D NAVE, X STAR, R VHS PAD, I STATIC HUM). Gli INT 1-9 invece sono istantanee complete: ricaricano anche armonia e modo.
+**I preset sono solo timbro**: motore, tono, inviluppo, filtro, effetti (e il colore d'accordatura nascosto). Non toccano PLAY, SCALE, VOICES né gli accordi: scegli tu armonia e modo, il preset cambia solo il suono. 25 preset, il prefisso dice il genere: INIT; AMB (ambient) FOG PAD, GLASS AIR, SLOW TIDE; MED (meditativo) BOWL, BREATH; CINE STRINGS, DARK, CATHEDRL; DRONE NAVE; SOUL KEYS, WARM; JAZZ EP, VIBES; POP BRIGHT, PLUCK; MODERN WIDE; URB (urban) LOFI KEYS, VHS PAD; IND (industrial) STATIC HUM, RUST; ARP GLASS, STAR; PROG SWEEP; GEN DRIFT. Ogni render viene portato a un livello pieno (picco circa -1,5 dB, al massimo 4x), così i pad scuri escono forti come quelli brillanti. Gli INT 1-9 invece sono istantanee complete: ricaricano anche armonia e modo.
 
 BITS, LFO DEST, DECAY, COLOR (ora legato a TONE) e STEP non sono più nella lista (restano nei preset). `B`/`N` girano in tondo sulle liste (PRESET, PLAY, ENGINE, SCALE, VOICES): dopo l'ultimo valore torna il primo. Sulle barre 0-100 si fermano agli estremi, per non saltare da 100 a 0.
 
@@ -126,8 +126,9 @@ Ogni suono va calcolato prima di partire (circa 63 ms ogni 1000 campioni-voce su
 ### I tuoi suoni: INT 1-9 (internal memory)
 
 Nove posti, salvati sul telefono (RecordStore MIDP, niente firma; `sign-test.bat` lo controlla con `P12_RecordStore`).
-- **SAVE**: `ALT+1..9` salva il suono attuale in INT n, sempre, sopra quello che c'era (la riga di stato scrive `SAVED INT n`). Salva tutti i parametri, la nota, il tiro di PROG e, se ARM è acceso, la passeggiata.
-- **LOAD**: `Q` e poi `ALT+1..9` carica INT n e lo suona subito; poi i tasti nota lo suonano in altre tonalità.
+- **SAVE**: `CAP` + il tasto del numero (W E R S D F Z X C = 1..9) salva il suono attuale in INT n, sempre, sopra quello che c'era (la riga di stato scrive `SAVED INT n`). Salva tutti i parametri, la nota, il tiro di PROG e, se ARM è acceso, la passeggiata.
+- Su SAVE e LOAD compare per mezzo secondo un'etichetta lime (`SAVE n` / `LOAD n`) al centro dell'onda.
+- **LOAD**: `ALT+1..9` carica INT n e lo suona subito; poi i tasti nota lo suonano in altre tonalità.
 - I posti pieni compaiono anche in fondo alla riga PRESET (`ENTER` o `B`/`N`). In PROG i tasti **trasportano** gli stessi accordi invece di tirarne di nuovi; `Q` libera.
 
 ### La nota root

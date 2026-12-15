@@ -13,7 +13,16 @@ import java.util.Random;
  */
 public final class Synth {
 
-    public static final int RATE = 16000; // 16 kHz is in the documented WAV rate list (8/16/22.05/32/44.1/48); 11.025 is not
+    /** Full quality: 16 kHz is in the documented WAV rate list (8/16/22.05/32/44.1/48); 11.025 is not. */
+    public static final int RATE_HQ = 16000;
+    /** Fast: 8 kHz, half the CPU work (lo-fi, darker): the screen plays with it, HQ only for sampling loops. */
+    public static final int RATE_FAST = 8000;
+    /** Sample rate of the next render (set by the caller with setRate; the desktop tests keep 16 kHz). */
+    public static int RATE = RATE_HQ;
+
+    public static void setRate(int r) {
+        RATE = (r == RATE_FAST) ? RATE_FAST : RATE_HQ;
+    }
 
     // ---- engines ----
     public static final int E_SINE = 0;
@@ -46,7 +55,7 @@ public final class Synth {
     public static final int P_ATTACK = 4;   // 0 .. 500 ms (quadratic)
     public static final int P_DECAY = 5;    // 0 = percussive, 100 = sustained
     public static final int P_CUTOFF = 6;   // 2-pole lowpass, closes along the envelope; 100 = bypass
-    public static final int P_CRUSH = 7;    // bit + sample-rate reduction
+    public static final int P_CRUSH = 7;    // lo-fi in steps, like old samplers: see CRUSH_NAMES
     public static final int P_DRIVE = 8;    // soft saturation
     public static final int P_LFO_RATE = 9; // 0.05 .. 12.5 Hz
     public static final int P_LFO_DEPTH = 10;
@@ -68,7 +77,9 @@ public final class Synth {
     /** Base tempo: PROG chords snap to half beats, ECHO is a dotted eighth, GEN keeps the grid. */
     public static final int BPM = 85;
     /** Echo time: dotted eighth = 3/4 beat, in samples. */
-    public static final int ECHO_SAMPLES = RATE * 60 * 3 / (4 * BPM);
+    public static int echoSamples() {
+        return RATE * 60 * 3 / (4 * BPM);
+    }
 
     public static final String[] PARAM_NAMES = {
         "ENGINE", "TONE", "COLOR", "LENGTH", "ATTACK", "DECAY", "CUTOFF", "CRUSH", "DRIVE",
@@ -76,11 +87,15 @@ public final class Synth {
         "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE"
     };
     public static final int[] PARAM_MAX = {
-        ENGINES - 1, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3
+        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3
     };
 
     /** The engines offered on screen (the others stay for the probe): simple sources only. */
     public static final int[] ENGINE_CHOICES = {E_SINE, E_TRI, E_SQUARE, E_SUPER};
+    // CRUSH steps: bit depth and sample rate of classic samplers / trackers / sound cards
+    public static final String[] CRUSH_NAMES = {"CLEAN", "AKAI 12", "SB 22k", "SB 11k", "FT 8363", "MOD 4k"};
+    private static final int[] CRUSH_BITS = {16, 12, 8, 8, 8, 8};
+    private static final int[] CRUSH_HZ = {0, 0, 22050, 11025, 8363, 4181};
     public static final String[] LFO_DEST_NAMES = {"OFF", "PITCH", "CUTOFF", "AMP", "TIMBRE"};
     public static final int PLAY_NOTE = 0;
     public static final int PLAY_CHORD = 1;
@@ -133,27 +148,60 @@ public final class Synth {
     // ---- presets: ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP ----
     public static final String[] PRESET_NAMES = {
         "INIT",
-        "A FOG PAD", "A GLASS AIR", "A SLOW TIDE", "D CATHEDRAL",
-        "K SOUL SQUARE", "S CINEMA", "S WARM", "T SOFT TRI", "D NAVE",
-        "X STAR", "R VHS PAD", "I STATIC HUM"
+        "AMB FOG PAD",
+        "AMB GLASS AIR",
+        "AMB SLOW TIDE",
+        "MED BOWL",
+        "MED BREATH",
+        "CINE STRINGS",
+        "CINE DARK",
+        "CINE CATHEDRL",
+        "DRONE NAVE",
+        "SOUL KEYS",
+        "SOUL WARM",
+        "JAZZ EP",
+        "JAZZ VIBES",
+        "POP BRIGHT",
+        "POP PLUCK",
+        "MODERN WIDE",
+        "URB LOFI KEYS",
+        "URB VHS PAD",
+        "IND STATIC HUM",
+        "IND RUST",
+        "ARP GLASS",
+        "ARP STAR",
+        "PROG SWEEP",
+        "GEN DRIFT"
     };
     public static final int PRESET_MAX = PRESET_NAMES.length - 1;
     // ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP BITS PROG VOICE TUNE REL SPACE SEED
     // lengths are kept so that a chord renders in a few seconds on the 8707 (see test/CpuDemo)
     private static final int[][] PRESETS = {
-        {6, 60, 40, 15, 2, 60, 70, 0, 5, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 30, 5, 0},       // INIT (super, one note)
-        {6, 80, 55, 35, 50, 100, 35, 0, 5, 9, 40, 2, 1, 0, 30, 0, 0, 2, 0, 60, 40, 0},   // A FOG PAD
-        {0, 70, 0, 35, 55, 100, 75, 0, 0, 10, 30, 4, 1, 1, 30, 0, 0, 0, 0, 60, 50, 0},   // A GLASS AIR (sine fold, dorian)
-        {3, 20, 0, 40, 60, 100, 60, 0, 0, 5, 50, 2, 1, 2, 30, 0, 0, 0, 0, 70, 45, 0},    // A SLOW TIDE (tri, penta)
-        {6, 50, 30, 45, 40, 100, 40, 0, 10, 6, 30, 2, 1, 0, 30, 0, 0, 0, 3, 70, 30, 0},  // D CATHEDRAL (1 : sqrt2 : sqrt3)
-        {1, 40, 0, 18, 5, 70, 55, 0, 5, 10, 25, 2, 2, 1, 30, 0, 3, 2, 0, 40, 10, 0},     // K SOUL SQUARE (keys)
-        {6, 70, 50, 18, 40, 100, 40, 0, 0, 9, 30, 2, 2, 0, 30, 0, 2, 2, 0, 60, 35, 0},   // S CINEMA (strings)
-        {6, 60, 40, 18, 20, 90, 50, 0, 5, 8, 25, 2, 2, 0, 30, 0, 4, 2, 0, 50, 20, 0},    // S WARM
-        {3, 40, 0, 18, 10, 80, 60, 0, 0, 9, 30, 2, 2, 1, 30, 0, 4, 0, 1, 50, 25, 0},     // T SOFT TRI (just intonation)
-        {0, 20, 0, 45, 40, 100, 60, 0, 0, 6, 20, 2, 1, 0, 30, 0, 0, 0, 3, 70, 30, 0},    // D NAVE (1 : sqrt2 : sqrt3)
-        {3, 30, 0, 40, 0, 30, 90, 0, 0, 0, 0, 0, 3, 2, 30, 0, 0, 0, 2, 40, 40, 0},       // X STAR (prime ratios)
-        {6, 70, 70, 35, 40, 100, 45, 25, 15, 14, 35, 1, 1, 0, 30, 2, 0, 0, 0, 50, 20, 0}, // R VHS PAD (12 bit)
-        {1, 10, 0, 45, 20, 100, 50, 20, 0, 7, 50, 2, 1, 2, 30, 1, 0, 0, 0, 60, 30, 0}    // I STATIC HUM
+        {6,60,40,15,2,60,70,0,5,0,0,0,0,0,30,0,0,0,0,30,5,0}, // INIT - super, one note
+        {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // AMB FOG PAD - ambient: soft super, slow filter drift
+        {0,70,0,35,55,100,75,0,0,10,30,4,1,1,30,0,0,0,0,60,50,0}, // AMB GLASS AIR - ambient: folded sine
+        {3,20,0,40,60,100,60,0,0,5,50,2,1,2,30,0,0,0,0,70,45,0}, // AMB SLOW TIDE - ambient: tri, slow tide on the filter
+        {0,10,0,45,30,30,100,0,0,30,15,3,1,0,30,0,0,0,1,80,55,0}, // MED BOWL - meditative: struck sine, slow beating, just
+        {3,0,0,45,90,100,50,0,0,15,40,2,1,2,30,0,0,0,0,80,60,0}, // MED BREATH - meditative: tri that breathes in
+        {6,70,50,30,40,100,55,0,0,9,15,2,1,0,30,0,0,2,0,60,35,0}, // CINE STRINGS - cinematic: string section
+        {6,50,25,45,70,100,25,0,25,20,20,2,1,0,30,0,0,1,0,70,45,0}, // CINE DARK - cinematic: low dark swell
+        {6,50,30,45,40,100,40,0,10,6,30,2,1,0,30,0,0,0,3,70,30,0}, // CINE CATHEDRL - cinematic: 1 : sqrt2 : sqrt3
+        {0,20,0,45,40,100,60,0,0,6,20,2,1,0,30,0,0,0,3,70,30,0}, // DRONE NAVE - drone: sine, 1 : sqrt2 : sqrt3
+        {1,40,0,18,5,70,55,0,5,10,25,2,2,1,30,0,3,2,0,40,10,0}, // SOUL KEYS - soul: square keys
+        {6,60,40,18,20,90,50,0,5,8,25,2,2,0,30,0,4,2,0,50,20,0}, // SOUL WARM - soul: warm super
+        {0,30,0,25,5,40,70,0,0,60,20,3,1,1,30,0,0,1,0,35,20,0}, // JAZZ EP - jazz: electric piano, tremolo
+        {3,15,0,22,0,30,80,0,0,55,15,3,1,1,30,0,0,1,1,40,25,0}, // JAZZ VIBES - jazz: vibraphone-ish tri, just
+        {6,70,35,20,10,80,85,0,10,0,0,0,1,0,30,0,0,1,0,35,25,0}, // POP BRIGHT - pop: open bright super
+        {1,30,0,12,0,10,60,0,0,0,0,0,3,0,30,0,0,0,0,25,30,0}, // POP PLUCK - pop: short pulse pluck
+        {6,90,60,30,40,100,60,0,0,35,30,2,1,1,30,0,0,1,0,55,40,0}, // MODERN WIDE - modern: wide super, moving filter
+        {1,20,0,18,5,50,45,3,15,20,10,1,1,1,30,0,0,1,0,40,20,0}, // URB LOFI KEYS - urban: SB 11k keys, tape wow
+        {6,70,70,35,40,100,45,1,15,14,35,1,1,0,30,2,0,0,0,50,20,0}, // URB VHS PAD - urban / retro: 12 bit
+        {1,10,0,45,20,100,50,3,0,7,50,2,1,2,30,1,0,0,0,60,30,0}, // IND STATIC HUM - industrial: hum
+        {1,60,0,30,20,100,50,5,20,40,25,4,1,2,30,0,0,0,0,40,35,0}, // IND RUST - industrial: driven 4k grit
+        {0,50,0,10,0,0,100,0,0,0,0,0,3,1,30,0,0,0,0,20,40,0}, // ARP GLASS - arp: glassy sine ping
+        {3,30,0,40,0,30,90,0,0,0,0,0,3,2,30,0,0,0,2,40,40,0}, // ARP STAR - arp: tri, prime ratios
+        {6,60,45,40,30,100,45,0,10,10,50,2,1,0,30,0,0,1,0,60,35,0}, // PROG SWEEP - progressive: long filter sweep
+        {3,25,0,40,50,100,65,0,0,20,10,1,1,1,30,0,0,0,1,75,50,0} // GEN DRIFT - generative: drifting tri, just
     };
 
     public static final int MIN_NOTE = 12;
@@ -243,7 +291,7 @@ public final class Synth {
         }
         if (n <= P_BITS) {
             // retro-futuro presets get the 12-bit sampler grit, everything else stays 16-bit
-            p[P_BITS] = PRESET_NAMES[idx].startsWith("R ") ? 2 : 0;
+            p[P_BITS] = PRESET_NAMES[idx].startsWith("URB VHS") ? 2 : 0;
         }
     }
 
@@ -276,7 +324,7 @@ public final class Synth {
         p[P_ATTACK] = rnd(r, 0, 30);
         p[P_DECAY] = rnd(r, 0, 100);
         p[P_CUTOFF] = rnd(r, 25, 100);
-        p[P_CRUSH] = (rnd(r, 0, 3) == 0) ? rnd(r, 10, 100) : 0;
+        p[P_CRUSH] = (rnd(r, 0, 3) == 0) ? rnd(r, 1, 5) : 0;
         p[P_DRIVE] = (rnd(r, 0, 2) == 0) ? rnd(r, 10, 100) : 0;
         p[P_LFO_RATE] = rnd(r, 0, 60);
         p[P_LFO_DEPTH] = rnd(r, 0, 60);
@@ -412,6 +460,8 @@ public final class Synth {
                 return progText(p);
             case P_ATTACK:
                 return attackMs(p) + "ms";
+            case P_CRUSH:
+                return CRUSH_NAMES[p[i]];
             case P_LFO_DEST:
                 return LFO_DEST_NAMES[p[i]];
             case P_PLAY:
@@ -545,8 +595,8 @@ public final class Synth {
         if (nl > 3 * step) {
             nl = 3 * step;
         }
-        if (nl < 1102) {
-            nl = 1102;
+        if (nl < RATE * 69 / 1000) {
+            nl = RATE * 69 / 1000;
         }
         return nl;
     }
@@ -748,7 +798,7 @@ public final class Synth {
         if (loop || p[P_SPACE] == 0) {
             return 0;
         }
-        return ECHO_SAMPLES * (1 + p[P_SPACE] / 30);
+        return echoSamples() * (1 + p[P_SPACE] / 30);
     }
 
     private static int drySamples(int[] p, boolean loop) {
@@ -849,7 +899,35 @@ public final class Synth {
     }
 
     private static short[] renderPcm(int base, int[] p, boolean loop) {
-        return space(dryPcm(base, p, loop), p, loop);
+        return level(space(dryPcm(base, p, loop), p, loop));
+    }
+
+    /**
+     * Brings a quiet render up to a usable sampling level (peak about -1.5 dB), at most 4x:
+     * dark, filtered pads come out as loud as the bright ones. Never turns anything down.
+     */
+    private static short[] level(short[] pcm) {
+        int pk = 0;
+        for (int i = 0; i < pcm.length; i++) {
+            int a = pcm[i] < 0 ? -pcm[i] : pcm[i];
+            if (a > pk) {
+                pk = a;
+            }
+        }
+        if (pk < 64) {
+            return pcm; // silence stays silence
+        }
+        int g = 27500 * 256 / pk; // Q8
+        if (g > 1024) {
+            g = 1024;
+        }
+        if (g <= 282) {
+            return pcm; // already loud enough (within 1.1x)
+        }
+        for (int i = 0; i < pcm.length; i++) {
+            pcm[i] = (short) ((pcm[i] * g) >> 8);
+        }
+        return pcm;
     }
 
     // reverb: 4 parallel combs and 2 allpasses, all prime lengths (no common echoes), 16 kHz
@@ -875,18 +953,18 @@ public final class Synth {
         final int dry = 32767 - s * 130 - hi * 120; // the dry sound steps back as the space grows (no clipping)
         int n = x.length;
         int total = loop ? n : n + spaceTail(p, false);
-        int[] dl = new int[ECHO_SAMPLES];
+        int[] dl = new int[echoSamples()];
         int dp = 0;
         int dLp = 0;
         int[][] cb = new int[COMB.length][];
         for (int k = 0; k < COMB.length; k++) {
-            cb[k] = new int[COMB[k]];
+            cb[k] = new int[COMB[k] * RATE / RATE_HQ]; // same room size in time at 8 kHz
         }
         int[] cp = new int[COMB.length];
         int[] cLp = new int[COMB.length];
         int[][] ab = new int[ALLPASS.length][];
         for (int k = 0; k < ALLPASS.length; k++) {
-            ab[k] = new int[ALLPASS[k]];
+            ab[k] = new int[ALLPASS[k] * RATE / RATE_HQ];
         }
         int[] ap = new int[ALLPASS.length];
         short[] out = new short[total];
@@ -1390,12 +1468,15 @@ public final class Synth {
         // ---- filter / envelope setup
         final boolean useLp = cutoff < 100 || lfoDest == 2;
         final int kBase = 4 + cutoff * cutoff * 251 / 10000;
+        final int kRate = 256 * RATE_HQ / RATE; // 256 at 16 kHz, 512 at 8 kHz
         int y1 = 0;
         int y2 = 0;
-        final int crushShift = crush * 12 / 100;
-        final int crushHold = 1 + crush / 25;
+        final int crushShift = 16 - CRUSH_BITS[crush];
+        // sample-rate step: a new value every RATE / hz samples (fractional, 16.16), none above RATE
+        final int crushInc = (CRUSH_HZ[crush] == 0 || CRUSH_HZ[crush] >= RATE) ? 0
+                : (int) (((long) CRUSH_HZ[crush] << 16) / RATE);
+        int cAcc = 0x10000;
         int cHeld = 0;
-        int cCnt = 0;
         final int driveGain = 256 + drive * 12;
         final int bitShift = p[P_BITS] * 2;
         final int bitHalf = (bitShift == 0) ? 0 : (1 << (bitShift - 1));
@@ -1598,6 +1679,7 @@ public final class Synth {
                     kk += (lfo * lfoDepth * 120) >> 22;
                 }
                 int k = 3 + (((kk - 3) * (16384 + (env >> 1))) >> 15);
+                k = (k * kRate) >> 8; // same cutoff in Hz whatever the sample rate
                 if (k < 2) {
                     k = 2;
                 } else if (k > 255) {
@@ -1617,11 +1699,15 @@ public final class Synth {
 
             // ---- bit / rate crush
             if (crush > 0) {
-                if (cCnt <= 0) {
+                if (crushInc == 0) {
                     cHeld = s;
-                    cCnt = crushHold;
+                } else {
+                    cAcc += crushInc;
+                    if (cAcc >= 0x10000) { // the old sampler takes a new value
+                        cAcc -= 0x10000;
+                        cHeld = s;
+                    }
                 }
-                cCnt--;
                 s = (cHeld >> crushShift) << crushShift;
             }
 

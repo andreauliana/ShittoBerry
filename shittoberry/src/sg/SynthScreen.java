@@ -71,7 +71,7 @@ public final class SynthScreen extends FullScreen {
         "ATTACK: fade-in time",
         "DECAY: 0 = short blip, 100 = sustained",
         "CUTOFF: lowpass, closes as the note fades",
-        "CRUSH: bit + sample-rate crush",
+        "CRUSH: AKAI 12bit, SB 8bit 22/11k, FT, MOD",
         "DRIVE: soft saturation",
         "LFO RATE: speed of the slow sweep",
         "LFO DEPTH: sweep amount (filter)",
@@ -102,8 +102,8 @@ public final class SynthScreen extends FullScreen {
     private static final String[][] KEYS_RIGHT = {
         {"ALT+G", "gen: auto idea"},
         {"ALT+L", "loop same"},
-        {"ALT+1-9", "SAVE INT n"},
-        {"Q, ALT+n", "LOAD INT n"},
+        {"ALT+1-9", "LOAD INT n"},
+        {"CAP+1-9", "SAVE INT n"},
         {"R", "repeat"},
         {"WHEEL", "click: space"}
     };
@@ -122,7 +122,9 @@ public final class SynthScreen extends FullScreen {
     private boolean genOn = false;
     private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
     private boolean diceLock = false;      // after a recall: keys transpose the stored roll
-    private boolean loadNext = false;      // Q pressed: the next ALT+n loads
+    private String flash = null;           // SAVE / LOAD feedback: a short lime sweep
+    private int flashFrame = 0;
+    private java.util.TimerTask flashTask;
     private int pendingSeed = 0;           // ARM walk of a loaded INT slot: the next SPACE replays it
     private Memory mem;
     private volatile boolean busy = false; // a render is running: show the loader
@@ -333,6 +335,23 @@ public final class SynthScreen extends FullScreen {
             g.fillRect(20, mid - 3, bw2 * pc / 100, 6);
             g.setColor(FG);
             g.drawText("RENDER " + pc + "%", 20, mid - 12 - 1);
+        }
+
+        if (flash != null) {
+            // SAVE / LOAD: a lime tag that opens from the middle, holds, and closes (about half a second)
+            int f = flashFrame;
+            int fw = small.getAdvance(flash) + 24;
+            int open = (f < 4) ? fw * (f + 1) / 4 : (f < FLASH_FRAMES - 3 ? fw : fw * (FLASH_FRAMES - f) / 4);
+            int fh = 22;
+            g.setColor(LIME);
+            g.fillRect((w - open) / 2, mid - fh / 2, open, fh);
+            if (f >= 2 && f < FLASH_FRAMES - 2) {
+                g.setColor(BG);
+                g.drawText(flash, (w - fw) / 2 + 12, mid - fh / 2 + 4);
+            }
+            // a thin line that runs out to both edges, once
+            int run = w / 2 * Math.min(f + 1, 6) / 6;
+            g.fillRect(w / 2 - run, mid + fh / 2 + 3, 2 * run, 2);
         }
 
         g.setColor(ACC2);
@@ -614,6 +633,7 @@ public final class SynthScreen extends FullScreen {
                 if (cacheParams != null && l == cacheLoop && same(q, cacheParams) && wavs.get(new Integer(n)) == null
                         && Runtime.getRuntime().freeMemory() > FREE_MIN) {
                     Synth.abort = false;
+                    Synth.setRate(l ? Synth.RATE_HQ : Synth.RATE_FAST);
                     store(n, Synth.play(n, q, l));
                 }
             } catch (IllegalStateException e) {
@@ -685,7 +705,6 @@ public final class SynthScreen extends FullScreen {
                             q[Synth.P_LENGTH] = Math.min(q[Synth.P_LENGTH], 15);
                         }
                     } else {
-                        q[Synth.P_TUNE] = walk.tune(); // hidden: the walk colours the chord
                         walk.form(p, q);               // hidden: sqrt2 / sqrt3 / phi shape time and filter
                         if (mode == Synth.PLAY_CHORD || mode == Synth.PLAY_PROG) {
                             // chord by chord: the walk IS the progression (diatonic, in the walk's key).
@@ -716,6 +735,7 @@ public final class SynthScreen extends FullScreen {
                         try {
                             // loop renders: each step keeps sounding (seamless loop) until the next one
                             // is ready, so a slow render never leaves a silence
+                            Synth.setRate(Synth.RATE_FAST); // ARM: quick answer first
                             out = Synth.playF(renderF, q, true);
                         } finally {
                             busy = false;
@@ -775,6 +795,8 @@ public final class SynthScreen extends FullScreen {
                     busy = true;
                     try {
                         Synth.abort = false;
+                        // fast 8 kHz to play with; the ALT+L loop (for sampling) in full 16 kHz
+                        Synth.setRate(l ? Synth.RATE_HQ : Synth.RATE_FAST);
                         out = Synth.play(n, q, l);
                     } finally {
                         busy = false;
@@ -828,10 +850,37 @@ public final class SynthScreen extends FullScreen {
 
     // ------------------------------------------------------------------ input
 
-    /** ALT+1..9: save the current sound into INT n (it then shows in the PRESET list). */
+    // the keys that carry 1..9 with ALT on the 8700 QWERTY (CAP + the same key saves)
+    private static final String NUM_KEYS = "WERSDFZXC";
+
+    private static final int FLASH_FRAMES = 12; // x 45 ms
+
+    /** Starts the short SAVE / LOAD animation (its own timer, so it runs even while a render is busy). */
+    private void startFlash(String text) {
+        if (flashTask != null) {
+            flashTask.cancel();
+        }
+        flash = text;
+        flashFrame = 0;
+        flashTask = new java.util.TimerTask() {
+            public void run() {
+                if (++flashFrame >= FLASH_FRAMES) {
+                    flash = null;
+                    cancel();
+                }
+                app.invokeLater(new Runnable() {
+                    public void run() {
+                        invalidate();
+                    }
+                });
+            }
+        };
+        ticker.schedule(flashTask, 45, 45);
+    }
+
     /**
-     * ALT+1..9: SAVE the current sound into INT n (always, over what was there).
-     * Q then ALT+n: LOAD INT n and play it.
+     * CAP + key of n: SAVE the current sound into INT n (always, over what was there).
+     * ALT + n: LOAD INT n and play it.
      */
     private void memory(int s, boolean load) {
         if (mem == null) {
@@ -839,13 +888,14 @@ public final class SynthScreen extends FullScreen {
             return;
         }
         if (load && !mem.full(s)) {
-            msg = "INT " + (s + 1) + " is empty: ALT+" + (s + 1) + " saves there";
+            msg = "INT " + (s + 1) + " is empty: CAP+" + NUM_KEYS.charAt(s) + " saves there";
             return;
         }
         if (!load) {
             mem.put(s, p, lastNote, genOn ? genSeed : 0);
             preset = Synth.PRESET_MAX + 1 + mySlotsBefore(s);
-            msg = "SAVED INT " + (s + 1) + (genOn ? " (with ARM walk)" : "") + "  Q, ALT+" + (s + 1) + " loads it";
+            msg = "SAVED INT " + (s + 1) + (genOn ? " (with ARM walk)" : "") + "  ALT+" + (s + 1) + " loads it";
+            startFlash("SAVE " + (s + 1));
             return;
         }
         boolean wasOn = genOn;
@@ -857,6 +907,7 @@ public final class SynthScreen extends FullScreen {
         }
         trigger();
         msg = "LOADED INT " + (s + 1) + (genOn ? " ARM" : "") + "  keys play it";
+        startFlash("LOAD " + (s + 1));
     }
 
     /** Presets, then the INT slots that hold a sound. */
@@ -954,7 +1005,7 @@ public final class SynthScreen extends FullScreen {
             return;
         }
         int max = Synth.PARAM_MAX[i];
-        if (i == Synth.P_SCALE || i == Synth.P_VOICE) {
+        if (i == Synth.P_SCALE || i == Synth.P_VOICE || i == Synth.P_CRUSH) {
             // lists go round: after the last value comes the first again
             p[i] = (p[i] + (delta > 0 ? 1 : -1) + max + 1) % (max + 1);
             return;
@@ -1002,7 +1053,7 @@ public final class SynthScreen extends FullScreen {
 
     private static boolean PARAM_FINE(int i) {
         return i == PRESET_ROW || i == Synth.P_BITS || i == Synth.P_ENGINE || i == Synth.P_LFO_DEST || i == Synth.P_PLAY || i == Synth.P_SCALE
-                || i == Synth.P_VOICE || i == Synth.P_TUNE;
+                || i == Synth.P_VOICE || i == Synth.P_TUNE || i == Synth.P_CRUSH;
     }
 
     /** On-device probe: free RAM, audio outputs, and render time of every engine (note C4). */
@@ -1045,10 +1096,14 @@ public final class SynthScreen extends FullScreen {
     }
 
     protected boolean keyChar(char key, int st, int time) {
-        boolean load = loadNext;
-        loadNext = false;
-        if (key >= '1' && key <= '9') { // ALT + W E R S D F Z X C
-            memory(key - '1', load);
+        if (key >= '1' && key <= '9') { // ALT + W E R S D F Z X C: LOAD
+            memory(key - '1', true);
+            invalidate();
+            return true;
+        }
+        int cap = NUM_KEYS.indexOf(key); // CAP + the same key (upper case): SAVE
+        if (cap >= 0) {
+            memory(cap, false);
             invalidate();
             return true;
         }
@@ -1135,8 +1190,7 @@ public final class SynthScreen extends FullScreen {
                 hold = false;
                 genOn = false;
                 diceLock = false;
-                loadNext = true; // Q then ALT+n loads INT n
-                msg = "STOP  (now ALT+1..9 loads INT n)";
+                msg = "STOP";
                 break;
             case '/': // ALT+G: GEN looks at the sound and starts a generative idea for it (with ARM)
                 stopSound();
