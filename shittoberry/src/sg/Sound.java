@@ -1,8 +1,9 @@
 package sg;
 
 /**
- * One audio output. The MMAPI output lives in its own class (MmapiSound) that is created by
- * name, so a build without it, or a phone without MMAPI, still starts with the Alert outputs.
+ * One audio output. Each implementation (MmapiSound, AlertSound) is created by name in AudioOut,
+ * so build.bat can leave either out of the .cod: a class the .cod does not contain can never
+ * make the phone refuse to start the app (missing class, or an API that needs RIM signing).
  */
 public abstract class Sound {
 
@@ -19,4 +20,9 @@ public abstract class Sound {
 
     /** One line of what this output supports on this phone, for the probe. */
     public abstract String info();
+
+    /** The outputs this class offers on this phone (AlertSound gives MIDI and/or TONE). */
+    public Sound[] all() {
+        return new Sound[] {this};
+    }
 }
