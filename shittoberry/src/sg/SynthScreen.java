@@ -16,6 +16,7 @@ public final class SynthScreen extends FullScreen {
     // high contrast: black background, white text, light grey hints (readable in daylight)
     private static final int BG = 0x000000;
     private static final int PANEL = 0x12161B;
+    private static final int SEL = 0x2A2438;   // selected row: a touch of violet, lighter than PANEL
     private static final int TRACK = 0x3A4450;
     private static final int FG = 0xFFFFFF;
     private static final int DIM = 0xB4BCC6;
@@ -241,10 +242,11 @@ public final class SynthScreen extends FullScreen {
                 g.drawLine(8, y, w - 8, y); // group separator
             }
             if (on) {
-                g.setColor(PANEL);
+                g.setColor(SEL); // a little lighter, violet-tinted: the selected row stands out
                 g.fillRect(0, y, w, ROW_H);
                 g.setColor(ACC);
-                g.fillRect(0, y, 3, ROW_H);
+                g.fillRect(0, y, 4, ROW_H);
+                g.setFont(keyFont); // name in bold
             }
             g.setColor(on ? FG : DIM);
             g.drawText(i == PRESET_ROW ? "PRESET" : Synth.PARAM_NAMES[i], 8, y + 2);
@@ -273,6 +275,7 @@ public final class SynthScreen extends FullScreen {
             String val = (i == PRESET_ROW) ? presetName(preset)
                     : (i == Synth.P_PLAY ? UI_PLAY[uiPlay(p)] : Synth.valueText(p, i));
             g.drawText(val, bx + bw + 8, y + 2);
+            g.setFont(small);
             y += ROW_H;
         }
 
