@@ -19,7 +19,7 @@ public final class SynthScreen extends FullScreen {
     private static final int SEL = 0x24300A;      // selected row: a dark lime band
     private static final int LIME = 0xB6FF1A;     // hallucinated lime: selected row and waveform peaks
     private static final int WAVE_DIM = LIME;
-    private static final int TRACK = 0x3A4450;
+    private static final int TRACK = 0x4A5562; // slider track: 3:1 on black, visible on a dim screen
     private static final int FG = 0xFFFFFF;
     private static final int DIM = 0xB4BCC6;
     private static final int ACC = 0xB388FF; // light violet: readable on black
@@ -221,8 +221,9 @@ public final class SynthScreen extends FullScreen {
         g.fillRect(0, 0, w, h);
         g.setFont(small);
 
+        int logoW = drawLogo(g, 4, 1);
         g.setColor(ACC);
-        g.drawText("SHITTOBERRY", 6, 3);
+        g.drawText("BERRY", 4 + logoW + 2, 6);
         // the audio output is named only when it is not the normal WAV (DEL switches to MIDI / TONE)
         String out = audio.name();
         String nn = (genOn ? "ARM " : "") + ("WAV".equals(out) ? "" : out + " ") + "OCT " + octave + " " + Synth.noteName(lastNote)
@@ -234,7 +235,7 @@ public final class SynthScreen extends FullScreen {
         String st = status;
         int sw = small.getAdvance(st);
         int sx = (w - sw) / 2;
-        if (sx > 6 + small.getAdvance("SHITTOBERRY") + 8 && sx + sw < nx - 8) {
+        if (sx > 4 + LOGO[0].length() + 3 + small.getAdvance("BERRY") + 8 && sx + sw < nx - 8) {
             g.setColor(HELP_LABEL);
             g.drawText(st, sx, 3);
         }
@@ -319,13 +320,11 @@ public final class SynthScreen extends FullScreen {
         }
         // the note you played, large, over the waveform (with what it plays: chord, prog, arp...)
         g.setFont(bigFont);
-        g.setColor(FG); // white over the violet waveform
         String nt = Synth.noteName(lastNote);
-        g.drawText(nt, PAD, sy + 2);
+        outlined(g, nt, PAD, sy + 2); // white with a black edge: readable over the lime waveform
         g.setFont(small);
-        g.setColor(FG);
         String what = UI_PLAY[uiPlay(p)] + "  " + Synth.SCALE_NAMES[p[Synth.P_SCALE]];
-        g.drawText(what, PAD + bigFont.getAdvance(nt) + 8, sy + 4);
+        outlined(g, what, PAD + bigFont.getAdvance(nt) + 8, sy + 4);
         if (busy) {
             // loader: how much of the render is done
             int pc = Synth.progress();
@@ -384,6 +383,64 @@ public final class SynthScreen extends FullScreen {
                 g.drawText("END", w - 6 - small.getAdvance("END"), TOP + j * ROW_H + 2);
             }
         }
+    }
+
+    // the hand-drawn "shitto" logo, 34 x 19 px: 0 = empty, 3 = ink (1, 2 = softer shades, unused) (drawn with fillRect only,
+    // no bitmap resource: works on every OS 4.x)
+    private static final String[] LOGO = {
+        "0000003330000000000000000000000000",
+        "0000033333000000000000000000000000",
+        "0000033333000000000000000000000000",
+        "0000300330330000330000000000000000",
+        "0000300003300033300000000000000000",
+        "0000300033003330033003330000000000",
+        "0000300333333003330333033330000000",
+        "0000303300300033003300333003330000",
+        "3003303003003300330033300000003330",
+        "3333030030030033000330333333333033",
+        "0000000000000330033003000000033300",
+        "0000000000003000300030000000033330",
+        "0000000000000003000300000000033330",
+        "0000000000000000003300000003333330",
+        "0000000000000000003330000033333300",
+        "0000000000000000003333333333333000",
+        "0000000000000000000333333333330000",
+        "0000000000000000000333333333000000",
+        "0000000000000000000003333300000000"
+    };
+    // violet at 1/3, 2/3 and full strength over the black background
+    private static final int[] LOGO_INK = {0, 0x3B2D55, 0x775BAA, ACC};
+
+    /** Draws the logo at x, y in the accent violet; returns its width. Runs of a shade are one fillRect. */
+    private static int drawLogo(Graphics g, int x, int y) {
+        for (int r = 0; r < LOGO.length; r++) {
+            String row = LOGO[r];
+            int c = 0;
+            while (c < row.length()) {
+                int v = row.charAt(c) - '0';
+                int e = c + 1;
+                while (e < row.length() && row.charAt(e) - '0' == v) {
+                    e++;
+                }
+                if (v > 0) {
+                    g.setColor(LOGO_INK[v]);
+                    g.fillRect(x + c, y + r, e - c, 1);
+                }
+                c = e;
+            }
+        }
+        return LOGO[0].length();
+    }
+
+    /** White text with a 1 px black edge, for text drawn over the waveform. */
+    private static void outlined(Graphics g, String t, int x, int y) {
+        g.setColor(BG);
+        g.drawText(t, x - 1, y);
+        g.drawText(t, x + 1, y);
+        g.drawText(t, x, y - 1);
+        g.drawText(t, x, y + 1);
+        g.setColor(FG);
+        g.drawText(t, x, y);
     }
 
     private void drawKeys(Graphics g, String[][] keys, int x, int y, int keyColor) {
