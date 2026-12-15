@@ -90,11 +90,11 @@ public final class SynthScreen extends FullScreen {
         {"B  N", "value - / +"},
         {"Z  X", "octave"},
         {"M", "preset / MY"},
-        {"SPACE  Q", "loop / stop"}
+        {"SPACE  Q", "arm / stop"}
     };
     // functions on ALT, kept apart in their own column and colour
     private static final String[][] KEYS_RIGHT = {
-        {"ALT+G", "gen on / off"},
+        {"ALT+G", "loop same"},
         {"ALT+1-9", "save MY 1-9"},
         {"ENTER", "play again"},
         {"WHEEL", "click: space"}
@@ -113,7 +113,7 @@ public final class SynthScreen extends FullScreen {
     private boolean genOn = false;
     private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
     private boolean diceLock = false;      // after a recall: keys transpose the stored roll
-    private int pendingSeed = 0;           // GEN walk of a loaded MY slot: the next ALT+G replays it
+    private int pendingSeed = 0;           // ARM walk of a loaded MY slot: the next SPACE replays it
     private Memory mem;
     private volatile boolean busy = false; // a render is running: show the loader
     private final java.util.Timer ticker = new java.util.Timer();
@@ -208,7 +208,7 @@ public final class SynthScreen extends FullScreen {
 
         g.setColor(ACC);
         g.drawText("SHITTOBERRY", 6, 3);
-        String nn = (genOn ? "GEN " : "") + audio.name() + " OCT " + octave + " " + Synth.noteName(lastNote)
+        String nn = (genOn ? "ARM " : "") + audio.name() + " OCT " + octave + " " + Synth.noteName(lastNote)
                 + (hold ? " HOLD" : "");
         g.setColor(FG);
         int nx = w - 6 - small.getAdvance(nn);
@@ -388,7 +388,7 @@ public final class SynthScreen extends FullScreen {
         int[] q = new int[Synth.NPARAMS];
         System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
         worker.request(genOn ? Worker.GEN : Worker.PLAY, lastNote, q, hold);
-        msg = genOn ? "GEN start..." : "render...";
+        msg = genOn ? "ARM start..." : "render...";
         invalidate();
     }
 
@@ -687,14 +687,14 @@ public final class SynthScreen extends FullScreen {
                     int half = 30000 / Synth.BPM;
                     endAt = System.currentTimeMillis() + ((ms + half - 1) / half) * half;
                     count++;
-                    publish(out, sc, err != null ? "GEN ERR " + err
-                            : "GEN " + count + " " + Synth.noteName(note)
+                    publish(out, sc, err != null ? "ARM ERR " + err
+                            : "ARM " + count + " " + Synth.noteName(note)
                             + (count > 1 ? " " + Synth.roman(walk.degree(q)) : " I")
                             + (isProg(q) ? " " + Synth.progText(q) : ""));
                     f = walk.next(q);
                 }
             } catch (Throwable t) {
-                publish(null, null, "GEN ERR " + t);
+                publish(null, null, "ARM ERR " + t);
             }
         }
 
@@ -781,7 +781,7 @@ public final class SynthScreen extends FullScreen {
         }
         mem.put(s, p, lastNote, genOn ? genSeed : 0);
         preset = Synth.PRESET_MAX + 1 + mySlotsBefore(s);
-        msg = "saved MY " + (s + 1) + (genOn ? " (with GEN walk)" : "") + ": M or PRESET to load";
+        msg = "saved MY " + (s + 1) + (genOn ? " (with ARM walk)" : "") + ": M or PRESET to load";
     }
 
     /** Presets, then the MY slots that hold a sound. */
@@ -917,7 +917,7 @@ public final class SynthScreen extends FullScreen {
         diceLock = p[Synth.P_PLAY] == Synth.PLAY_PROG; // the saved chords stay: keys transpose them
         pendingSeed = mem.genSeed(s);
         msg = "MY " + (s + 1) + ": play a key, ENTER = " + Synth.noteName(lastNote)
-                + (pendingSeed != 0 ? ", ALT+G its GEN" : "");
+                + (pendingSeed != 0 ? ", SPACE its ARM" : "");
     }
 
     private String hint() {
@@ -985,6 +985,9 @@ public final class SynthScreen extends FullScreen {
             if (lastNote > Synth.MAX_NOTE) {
                 lastNote = Synth.MAX_NOTE;
             }
+            if (genOn) {
+                genSeed = 1 + ((rnd.nextInt() >>> 1) % 999999); // armed: a new walk from the new root
+            }
             trigger();
             return true;
         }
@@ -1037,7 +1040,7 @@ public final class SynthScreen extends FullScreen {
                 hold = false;
                 msg = "OUT " + audio.next();
                 break;
-            case '/': // ALT+G
+            case ' ': // ARM: goes on by itself from the last note (the hidden GEN rules)
                 genOn = !genOn;
                 // a new walk, or the one saved in the MY slot just loaded
                 genSeed = pendingSeed != 0 ? pendingSeed : 1 + ((rnd.nextInt() >>> 1) % 999999);
@@ -1045,10 +1048,11 @@ public final class SynthScreen extends FullScreen {
                 hold = false;
                 if (genOn) {
                     trigger();
+                    msg = "ARM: goes on by itself, keys = new root";
                     return true;
                 }
                 stopSound();
-                msg = "GEN off";
+                msg = "ARM off";
                 break;
             case 'q':
                 stopSound();
@@ -1057,9 +1061,9 @@ public final class SynthScreen extends FullScreen {
                 diceLock = false;
                 msg = "STOP";
                 break;
-            case ' ':
+            case '/': // ALT+G: loop the same sound (for sampling)
                 if (genOn) {
-                    msg = "GEN already loops: Q or ALT+G stops";
+                    msg = "ARM is on: SPACE or Q stops it first";
                     break;
                 }
                 hold = !hold;
