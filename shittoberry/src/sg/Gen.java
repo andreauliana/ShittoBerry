@@ -1,0 +1,170 @@
+package sg;
+
+import java.util.Random;
+
+/**
+ * GEN mode: a dice walk that plays by itself, starting from the pressed key (the root).
+ *
+ * Hidden logic, never named on screen; each family has its own job so the result stays musical:
+ * - NOTES: prime harmonics (3/2, 4/3, 5/4, 6/5, 8/5, 7/4, 11/8, 13/8). The dice pick one,
+ *   simpler ratios more often (weights are primes too), and the result is SNAPPED to the
+ *   nearest note of the chosen scale, so it is always in key and usable for pop / R&B.
+ * - TIME AND FORM: sqrt2, sqrt3 (Winchester) and the golden section phi, as equals. They stretch how
+ *   long each event lasts (always whole half beats at 85 BPM), and move the filter and the
+ *   space by those proportions, so the carpet breathes without a regular pattern.
+ * - Chords stay in equal temperament most of the time; sometimes just or prime intonation.
+ * Rarely (about 1 in 12) the key moves by a fifth or a fourth. The walk never leaves
+ * the pressed key +- 1 octave. Pure Java and integer only; also used by the desktop test.
+ */
+public final class Gen {
+
+    // note moves (x10000) and their weights: the smaller the primes, the more likely
+    private static final int[] NOTE_MOVE = {15000, 13333, 12500, 12000, 16000, 17500, 13750, 16250};
+    private static final int[] NOTE_W = {13, 13, 11, 11, 7, 5, 3, 2};
+    private static final String[] NOTE_TEXT = {"3/2", "4/3", "5/4", "6/5", "8/5", "7/4", "11/8", "13/8"};
+
+    // time / form proportions x10000: 1, sqrt2, sqrt3, phi (golden section), and the inverses
+    private static final int[] FORM = {10000, 14142, 17321, 16180, 7071, 5774, 6180};
+    private static final int[] FORM_W = {5, 5, 4, 5, 3, 2, 3};
+
+    private final Random rnd;
+    private final int home;   // the pressed key, frequency x100
+    private int key;          // current key (moves rarely, by a fifth or fourth)
+    private int f;            // current note, frequency x100
+    private int tune;         // chord tuning for the current step
+    private int deg;          // scale degree of f in the current key
+    private String move = "start";
+    private final int[] recent = new int[3]; // last notes: the walk avoids going straight back
+
+    public Gen(int keyF100, long seed) {
+        rnd = new Random(seed);
+        home = Synth.clampF(keyF100);
+        key = home;
+        f = home;
+    }
+
+    /** Frequency x100 of the current note. */
+    public int current() {
+        return f;
+    }
+
+    /** Key frequency x100 the walk is in now (starts as the pressed key). */
+    public int key() {
+        return key;
+    }
+
+    /** Chord tuning for the current note (hidden). */
+    public int tune() {
+        return tune;
+    }
+
+    /** What the last roll did (for the desktop test, not shown on the phone). */
+    public String move() {
+        return move;
+    }
+
+    /** A roll for something else that must follow the same seed (the DICE progression). */
+    public int roll(int n) {
+        return dice(n);
+    }
+
+    private int dice(int n) {
+        return (rnd.nextInt() >>> 1) % n;
+    }
+
+    private int pick(int[] w) {
+        int sum = 0;
+        for (int k = 0; k < w.length; k++) {
+            sum += w[k];
+        }
+        int r = dice(sum);
+        int k = 0;
+        while (r >= w[k]) {
+            r -= w[k];
+            k++;
+        }
+        return k;
+    }
+
+    /** Nearest note of the scale (equal temperament) to frequency x; sets deg. */
+    private int snap(int x, int[] p) {
+        int best = key;
+        int bd = Integer.MAX_VALUE;
+        for (int d = -8; d <= 15; d++) {
+            int fs = Synth.tuned(key, Synth.degreeSemi(p, d), 0);
+            int dd = Math.abs(x - fs);
+            if (dd < bd) {
+                bd = dd;
+                best = fs;
+                deg = d;
+            }
+        }
+        return best;
+    }
+
+    /** Scale degree of the current note in the current key (0 = the root you pressed). */
+    public int degree(int[] p) {
+        int n = Synth.scaleSize(p);
+        return ((deg % n) + n) % n;
+    }
+
+    /** Rolls the dice and moves to the next note; returns its frequency x100 (always in scale). */
+    public int next(int[] p) {
+        int prev = f;
+        int nf = f;
+        int k = 0;
+        boolean down = false;
+        for (int t = 0; t < 4; t++) { // up to 4 rolls to find a note not heard in the last 3 steps
+            k = pick(NOTE_W);
+            down = dice(2) == 0;
+            int x = down ? (int) ((long) prev * 10000 / NOTE_MOVE[k]) : (int) ((long) prev * NOTE_MOVE[k] / 10000);
+            nf = fold(snap(fold(x), p));
+            if (nf != recent[0] && nf != recent[1] && nf != recent[2] && nf != prev) {
+                break;
+            }
+        }
+        recent[2] = recent[1];
+        recent[1] = recent[0];
+        recent[0] = prev;
+        f = nf;
+        move = (down ? "/ " : "x ") + NOTE_TEXT[k];
+        int t = dice(8);
+        tune = (t == 0) ? 2 : (t <= 2 ? 1 : 0); // prime 1/8, just 1/4, equal the rest
+        if (dice(12) == 0) {
+            // modulation, but only to a close key: a fifth up or down
+            key = fold(dice(2) == 0 ? key * 3 / 2 : key * 2 / 3);
+            f = fold(snap(f, p));
+            move = move + " KEY";
+        }
+        return f;
+    }
+
+    /**
+     * Shapes the sound of the next step by sqrt2 / sqrt3 / phi: LENGTH (snapped to half beats
+     * later by Synth), CUTOFF and SPACE move by those proportions around the values the user set.
+     */
+    public void form(int[] base, int[] q) {
+        int a = FORM[pick(FORM_W)];
+        q[Synth.P_LENGTH] = clamp((int) ((long) base[Synth.P_LENGTH] * a / 10000), 5, 100);
+        int c = FORM[pick(FORM_W)];
+        q[Synth.P_CUTOFF] = clamp((int) ((long) base[Synth.P_CUTOFF] * c / 10000), 15, 100);
+        int s = FORM[pick(FORM_W)];
+        q[Synth.P_SPACE] = clamp((int) ((long) base[Synth.P_SPACE] * s / 10000), base[Synth.P_SPACE] > 0 ? 3 : 0, 80);
+        move = move + " len x" + a + " cut x" + c;
+    }
+
+    private static int clamp(int v, int lo, int hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    /** Folds by octaves into home/2 .. home*2. */
+    private int fold(int x) {
+        while (x > home * 2) {
+            x /= 2;
+        }
+        while (x < home / 2) {
+            x *= 2;
+        }
+        return Synth.clampF(x);
+    }
+}

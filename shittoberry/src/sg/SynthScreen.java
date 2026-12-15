@@ -13,12 +13,13 @@ import net.rim.device.api.ui.container.FullScreen;
  */
 public final class SynthScreen extends FullScreen {
 
-    private static final int BG = 0x0D0F12;
-    private static final int PANEL = 0x1B2027;
-    private static final int TRACK = 0x2A313A;
-    private static final int FG = 0xE8EAED;
-    private static final int DIM = 0x6B7480;
-    private static final int ACC = 0xFF5A36;
+    // high contrast: black background, white text, light grey hints (readable in daylight)
+    private static final int BG = 0x000000;
+    private static final int PANEL = 0x12161B;
+    private static final int TRACK = 0x3A4450;
+    private static final int FG = 0xFFFFFF;
+    private static final int DIM = 0xB4BCC6;
+    private static final int ACC = 0xB388FF; // light violet: readable on black
     private static final int ACC2 = 0x36D1A8;
 
     // Ableton-style piano: white keys on A..L, black keys on W E T Y U O P
@@ -27,7 +28,7 @@ public final class SynthScreen extends FullScreen {
     private static final String BLACK = "wetyuop";
     private static final int[] BLACK_OFF = {1, 3, 6, 8, 10, 13, 15};
 
-    private static final int ROW_H = 15;
+    private static final int ROW_H = 14;
     private static final int TOP = 20;
 
     private final int[] p = Synth.defaults();
@@ -39,8 +40,69 @@ public final class SynthScreen extends FullScreen {
     private int h = 240;
     private final int[] scope;
     private Font small;
+    private Font keyFont;
+    private Font labelFont;
+    private Font bigFont;
 
-    private static final int VISIBLE = 8;
+    private static final int VISIBLE = 6;
+
+    // ---- parameter list order, in four groups (sel is a position in ORDER)
+    private static final int PRESET_ROW = -1; // first row of the list: the preset, chosen with B / N or the wheel
+    private static final int[] ORDER = {
+        PRESET_ROW, Synth.P_PLAY, Synth.P_ENGINE, Synth.P_TIMBRE, Synth.P_COLOR,
+        Synth.P_ATTACK, Synth.P_DECAY, Synth.P_RELEASE, Synth.P_LENGTH, Synth.P_CUTOFF,
+        Synth.P_SCALE, Synth.P_PROG, Synth.P_VOICE, Synth.P_STEP,
+        Synth.P_SPACE, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH
+    };
+    private static final int[] GROUP_START = {0, 5, 10, 14};
+    private static final String[] GROUP_NAMES = {"SOUND", "SHAPE", "HARMONY", "FX"};
+
+    /** One-line hint shown when a parameter is selected (indexed by Synth.P_*). */
+    private static final String[] HINT = {
+        "ENGINE: SINE TRI SQUARE SUPER",
+        "TIMBRE: fold / pulse width / sub",
+        "COLOR: detune, FM ratio, brightness",
+        "LENGTH: how long a note or chord lasts",
+        "ATTACK: fade-in time",
+        "DECAY: 0 = short blip, 100 = sustained",
+        "CUTOFF: lowpass, closes as the note fades",
+        "CRUSH: bit + sample-rate crush",
+        "DRIVE: soft saturation",
+        "LFO RATE: speed of the slow sweep",
+        "LFO DEPTH: sweep amount (filter)",
+        "LFO DEST: what wobbles",
+        "PLAY: NOTE CHORD DICE PROG ARP",
+        "SCALE: notes the chords use",
+        "STEP: arp speed",
+        "BITS: output resolution",
+        "PROG: chords; the key you press = key",
+        "VOICE: 3, 4 or 5 notes (9TH, SOUL open)",
+        "TUNE",
+        "RELEASE: slow fade at the end (pads)",
+        "SPACE: reverb + delay (wheel click)",
+        "SEED",
+        "DEG"
+    };
+
+    // bottom help, always visible: main keys on the left, extra functions on the right
+    private static final String[][] KEYS_LEFT = {
+        {"C  V", "list up / down"},
+        {"B  N", "value - / +"},
+        {"Z  X", "octave"},
+        {"M", "preset"},
+        {"SPACE  Q", "loop / stop"}
+    };
+    // functions on ALT, kept apart in their own column and colour
+    private static final String[][] KEYS_RIGHT = {
+        {"ALT+G", "gen"},
+        {"ALT+1-9", "memory"},
+        {"Q, ALT+n", "save over"},
+        {"WHEEL", "click: space"}
+    };
+    private static final int HELP_LH = 11; // line height of the bottom help
+    private static final int HELP_KEY = 0xC8CDD3;   // greys for the help: keys light, labels darker
+    private static final int HELP_LABEL = 0x8A929C;
+    private static final int PAD = 8;
 
     private int sel = 0;
     private int topRow = 0;
@@ -48,7 +110,14 @@ public final class SynthScreen extends FullScreen {
     private int octave = 4;
     private int lastNote = 60;
     private boolean hold = false;
-    private String msg = "PLAY: A-L / W E T Y U O P";
+    private boolean genOn = false;
+    private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
+    private boolean diceLock = false;      // after a recall: keys transpose the stored roll
+    private boolean saveNext = false;      // Q then ALT+n: save over a full slot
+    private Memory mem;
+    private volatile boolean busy = false; // a render is running: show the loader
+    private final java.util.Timer ticker = new java.util.Timer();
+    private String msg = "PLAY: keys A-L, sharps W E T Y U O P";
     private int lastWheelTime = -1;
 
     private final Worker worker = new Worker();
@@ -62,7 +131,35 @@ public final class SynthScreen extends FullScreen {
         } catch (Throwable t) {
             small = Font.getDefault();
         }
+        try {
+            bigFont = Font.getDefault().derive(Font.BOLD, 24);
+            keyFont = Font.getDefault().derive(Font.BOLD, 11);
+            labelFont = Font.getDefault().derive(Font.PLAIN, 11);
+        } catch (Throwable t) {
+            keyFont = small;
+            labelFont = small;
+        }
+        if (bigFont == null) {
+            bigFont = small;
+        }
+        try {
+            mem = new Memory();
+        } catch (Throwable t) {
+            mem = null; // no RecordStore: no memory slots
+        }
         worker.start();
+        // repaints the loader while a render runs (the worker thread is busy computing)
+        ticker.schedule(new java.util.TimerTask() {
+            public void run() {
+                if (busy) {
+                    app.invokeLater(new Runnable() {
+                        public void run() {
+                            invalidate();
+                        }
+                    });
+                }
+            }
+        }, 300, 300);
     }
 
     // ------------------------------------------------------------------ drawing
@@ -78,9 +175,8 @@ public final class SynthScreen extends FullScreen {
 
         g.setColor(ACC);
         g.drawText("SHITTOBERRY", 6, 3);
-        g.setColor(DIM);
-        g.drawText(Synth.PRESET_NAMES[preset], 84, 3);
-        String nn = audio.name() + " " + Synth.noteName(lastNote) + (hold ? " HOLD" : "");
+        String nn = (genOn ? "GEN " : "") + audio.name() + " OCT " + octave + " " + Synth.noteName(lastNote)
+                + (hold ? " HOLD" : "");
         g.setColor(FG);
         g.drawText(nn, w - 6 - small.getAdvance(nn), 3);
 
@@ -91,8 +187,13 @@ public final class SynthScreen extends FullScreen {
         if (sel >= topRow + VISIBLE) {
             topRow = sel - VISIBLE + 1;
         }
-        for (int i = topRow; i < topRow + VISIBLE; i++) {
-            boolean on = (i == sel);
+        for (int row = topRow; row < topRow + VISIBLE; row++) {
+            int i = ORDER[row];
+            boolean on = (row == sel);
+            if (row > 0 && groupOf(row) != groupOf(row - 1)) {
+                g.setColor(TRACK);
+                g.drawLine(8, y, w - 8, y); // group separator
+            }
             if (on) {
                 g.setColor(PANEL);
                 g.fillRect(0, y, w, ROW_H);
@@ -100,20 +201,39 @@ public final class SynthScreen extends FullScreen {
                 g.fillRect(0, y, 3, ROW_H);
             }
             g.setColor(on ? FG : DIM);
-            g.drawText(Synth.PARAM_NAMES[i], 8, y + 2);
+            g.drawText(i == PRESET_ROW ? "PRESET" : Synth.PARAM_NAMES[i], 8, y + 2);
             int bx = 78;
             int bw = 130;
             g.setColor(TRACK);
             g.fillRect(bx, y + 5, bw, 5);
             g.setColor(on ? ACC : DIM);
-            g.fillRect(bx, y + 5, bw * p[i] / Synth.PARAM_MAX[i], 5);
+            int num = (i == PRESET_ROW) ? preset : p[i];
+            int den = (i == PRESET_ROW) ? Synth.PRESET_MAX : Synth.PARAM_MAX[i];
+            if (i == Synth.P_PLAY) {
+                num = uiPlay(p);
+                den = UI_PLAY.length - 1;
+            }
+            if (i == Synth.P_ENGINE) { // the bar walks the four sources, not all engines
+                den = Synth.ENGINE_CHOICES.length - 1;
+                num = 0;
+                for (int k = 0; k < Synth.ENGINE_CHOICES.length; k++) {
+                    if (Synth.ENGINE_CHOICES[k] == p[i]) {
+                        num = k;
+                    }
+                }
+            }
+            g.fillRect(bx, y + 5, bw * num / den, 5);
             g.setColor(FG);
-            g.drawText(Synth.valueText(p, i), bx + bw + 8, y + 2);
+            String val = (i == PRESET_ROW) ? Synth.PRESET_NAMES[preset]
+                    : (i == Synth.P_PLAY ? UI_PLAY[uiPlay(p)] : Synth.valueText(p, i));
+            g.drawText(val, bx + bw + 8, y + 2);
             y += ROW_H;
         }
 
-        int sy = y + 3;
-        int sh = h - 32 - sy;
+        int helpTop = h - KEYS_LEFT.length * HELP_LH - 4;
+        int msgY = helpTop - 18;
+        int sy = y + 4;
+        int sh = msgY - 4 - sy;
         int mid = sy + sh / 2;
         g.setColor(PANEL);
         g.fillRect(0, sy, w, sh);
@@ -123,16 +243,75 @@ public final class SynthScreen extends FullScreen {
             int a = scope[x] * half / 32768;
             g.drawLine(x, mid - a, x, mid + a);
         }
+        // the note you played, large, over the waveform (with what it plays: chord, prog, arp...)
+        g.setFont(bigFont);
+        g.setColor(ACC);
+        String nt = Synth.noteName(lastNote);
+        g.drawText(nt, PAD, sy + 2);
+        g.setFont(small);
+        g.setColor(FG);
+        String what = UI_PLAY[uiPlay(p)] + "  " + Synth.SCALE_NAMES[p[Synth.P_SCALE]];
+        g.drawText(what, PAD + bigFont.getAdvance(nt) + 8, sy + 4);
+        if (busy) {
+            // loader: how much of the render is done
+            int pc = Synth.progress();
+            int bw2 = w - 40;
+            g.setColor(BG);
+            g.fillRect(14, mid - 12, bw2 + 12, 24);
+            g.setColor(TRACK);
+            g.fillRect(20, mid - 3, bw2, 6);
+            g.setColor(ACC);
+            g.fillRect(20, mid - 3, bw2 * pc / 100, 6);
+            g.setColor(FG);
+            g.drawText("RENDER " + pc + "%", 20, mid - 12 - 1);
+        }
 
-        g.setColor(DIM);
-        g.drawText(msg, 6, h - 30);
-        g.drawText("C/V sel B/N val Z/X oct M pre DEL out", 6, h - 15);
+        g.setColor(ACC2);
+        String gn = GROUP_NAMES[groupOf(sel)];
+        int gw = small.getAdvance(gn);
+        g.drawText(gn, w - PAD - gw, msgY);
+        g.setColor(FG);
+        g.drawText(msg, PAD, msgY, 0, w - 3 * PAD - gw); // clipped before the group name
+
+        // bottom help: two columns, keys bold in orange, what they do in white
+        g.setColor(TRACK);
+        g.drawLine(PAD, helpTop - 4, w - PAD, helpTop - 4);
+        drawKeys(g, KEYS_LEFT, PAD, helpTop, HELP_KEY);
+        drawKeys(g, KEYS_RIGHT, w / 2 + PAD, helpTop, ACC);
+        g.setFont(small);
         if (topRow > 0) {
             g.drawText("^", w - 10, TOP);
         }
-        if (topRow + VISIBLE < Synth.NPARAMS) {
+        if (topRow + VISIBLE < ORDER.length) {
             g.drawText("v", w - 10, TOP + (VISIBLE - 1) * ROW_H);
         }
+    }
+
+    private void drawKeys(Graphics g, String[][] keys, int x, int y, int keyColor) {
+        int kw = 0;
+        g.setFont(keyFont);
+        for (int k = 0; k < keys.length; k++) {
+            kw = Math.max(kw, keyFont.getAdvance(keys[k][0]));
+        }
+        for (int k = 0; k < keys.length; k++) {
+            int ly = y + k * HELP_LH;
+            g.setFont(keyFont);
+            g.setColor(keyColor);
+            g.drawText(keys[k][0], x, ly);
+            g.setFont(labelFont);
+            g.setColor(HELP_LABEL);
+            g.drawText(keys[k][1], x + kw + 6, ly);
+        }
+    }
+
+    private static int groupOf(int row) {
+        int gIdx = 0;
+        for (int k = 0; k < GROUP_START.length; k++) {
+            if (row >= GROUP_START[k]) {
+                gIdx = k;
+            }
+        }
+        return gIdx;
     }
 
     private static void buildScope(byte[] wav, int[] scope) {
@@ -166,8 +345,8 @@ public final class SynthScreen extends FullScreen {
     private void trigger() {
         int[] q = new int[Synth.NPARAMS];
         System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
-        worker.request(Worker.PLAY, lastNote, q, hold);
-        msg = "render...";
+        worker.request(genOn ? Worker.GEN : Worker.PLAY, lastNote, q, hold);
+        msg = genOn ? "GEN start..." : "render...";
         invalidate();
     }
 
@@ -197,6 +376,7 @@ public final class SynthScreen extends FullScreen {
     private final class Worker extends Thread {
         static final int PLAY = 1;
         static final int PROBE = 2;
+        static final int GEN = 3;
 
         private int kind;
         private int note;
@@ -206,6 +386,9 @@ public final class SynthScreen extends FullScreen {
         private boolean quit;
 
         synchronized void request(int k, int n, int[] q, boolean l) {
+            if (prefetching) {
+                Synth.abort = true; // the key wins over a background render
+            }
             kind = k;
             note = n;
             params = q;
@@ -215,11 +398,16 @@ public final class SynthScreen extends FullScreen {
         }
 
         synchronized void cancel() {
+            if (prefetching) {
+                Synth.abort = true;
+            }
+            pfQueue = null;
             kind = 0;
             gen++;
         }
 
         synchronized void shutdown() {
+            Synth.abort = true;
             quit = true;
             gen++;
             notify();
@@ -238,7 +426,7 @@ public final class SynthScreen extends FullScreen {
                 boolean l;
                 int g;
                 synchronized (this) {
-                    while (kind == 0 && !quit) {
+                    while (kind == 0 && !quit && !prefetchPending()) {
                         try {
                             wait();
                         } catch (InterruptedException e) {
@@ -248,6 +436,9 @@ public final class SynthScreen extends FullScreen {
                     if (quit) {
                         return;
                     }
+                    if (kind == 0) {
+                        prefetching = true; // idle: render a neighbouring note in the background
+                    }
                     k = kind;
                     n = note;
                     q = params;
@@ -255,14 +446,213 @@ public final class SynthScreen extends FullScreen {
                     g = gen;
                     kind = 0;
                 }
-                if (k == PROBE) {
+                if (k == 0) {
+                    prefetchOne();
+                } else if (k == PROBE) {
                     String r = probe();
                     if (current(g)) {
                         publish(null, null, r);
                     }
+                } else if (k == GEN) {
+                    gen(n, g);
                 } else {
                     play(n, q, l, g);
                 }
+            }
+        }
+
+        // rendered sounds for the current settings, by note: a key whose sound is here plays at once.
+        // Filled by every play and, while the worker is idle, by prefetching the neighbouring keys.
+        private final java.util.Hashtable wavs = new java.util.Hashtable();
+        private int cacheBytes;
+        private boolean cacheLoop;
+        private int[] cacheParams;
+        private int[] pfQueue;      // notes to prefetch, nearest first
+        private int pfIndex;
+        private int[] pfParams;
+        private boolean pfLoop;
+        private boolean prefetching;
+        private static final int CACHE_MAX = 1536 * 1024; // keep the heap safe on the 8707
+        private static final int FREE_MIN = 1024 * 1024;
+
+        /** Drops the cache if the settings changed; true if wavs now belong to (q, l). */
+        private void cacheFor(int[] q, boolean l) {
+            if (cacheParams == null || l != cacheLoop || !same(q, cacheParams)) {
+                wavs.clear();
+                cacheBytes = 0;
+                cacheParams = q;
+                cacheLoop = l;
+            }
+        }
+
+        private void store(int n, byte[] w) {
+            // keep at least FREE_MIN of heap for the next render, whatever the phone has
+            if (cacheBytes + w.length <= CACHE_MAX && Runtime.getRuntime().freeMemory() > FREE_MIN + w.length) {
+                wavs.put(new Integer(n), w);
+                cacheBytes += w.length;
+            }
+        }
+
+        private boolean prefetchPending() {
+            return pfQueue != null && pfIndex < pfQueue.length && cacheBytes < CACHE_MAX;
+        }
+
+        /** After a key: queue the 12 notes around it (nearest first) for the background. */
+        private void queuePrefetch(int n, int[] q, boolean l) {
+            if (isDice(q) || !audio.needsWav()) {
+                pfQueue = null; // every DICE key is a new roll: nothing to guess
+                return;
+            }
+            int[] order = new int[12];
+            int c = 0;
+            for (int d = 1; c < 12 && d <= 12; d++) {
+                if (n + d <= Synth.MAX_NOTE) {
+                    order[c++] = n + d;
+                }
+                if (c < 12 && n - d >= Synth.MIN_NOTE) {
+                    order[c++] = n - d;
+                }
+            }
+            synchronized (this) {
+                pfQueue = order;
+                pfIndex = 0;
+                pfParams = q;
+                pfLoop = l;
+            }
+        }
+
+        private void prefetchOne() {
+            int n;
+            int[] q;
+            boolean l;
+            synchronized (this) {
+                if (!prefetchPending()) {
+                    prefetching = false;
+                    return;
+                }
+                n = pfQueue[pfIndex++];
+                q = pfParams;
+                l = pfLoop;
+            }
+            try {
+                if (cacheParams != null && l == cacheLoop && same(q, cacheParams) && wavs.get(new Integer(n)) == null
+                        && Runtime.getRuntime().freeMemory() > FREE_MIN) {
+                    Synth.abort = false;
+                    store(n, Synth.play(n, q, l));
+                }
+            } catch (IllegalStateException e) {
+                synchronized (this) {
+                    pfIndex--; // interrupted by a key: try this note again later
+                }
+            } catch (Throwable t) {
+                synchronized (this) {
+                    pfQueue = null; // out of memory or similar: stop guessing
+                }
+            } finally {
+                synchronized (this) {
+                    prefetching = false;
+                    Synth.abort = false;
+                }
+            }
+        }
+        // measured render speed: ms per 1000 work samples (8707: about 63)
+        private int msPerK = 65;
+
+        private boolean same(int[] a, int[] b) {
+            for (int i = 0; i < a.length; i++) {
+                if (a[i] != b[i]) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** Sleeps until time t (ms), in short slices; false if a stop or a new note came. */
+        private boolean waitUntil(long t, int g) {
+            while (current(g)) {
+                long d = t - System.currentTimeMillis();
+                if (d <= 0) {
+                    return true;
+                }
+                try {
+                    Thread.sleep(d < 50 ? d : 50);
+                } catch (InterruptedException e) {
+                    // keep waiting
+                }
+            }
+            return false;
+        }
+
+        /**
+         * GEN loop: plays a step as a seamless loop, rolls the dice for the next one and renders it
+         * while the current one keeps sounding; switches on the half-beat grid once the next one is
+         * ready, so it runs like a live drone without gaps. Runs until Q, GEN off or a new key.
+         * Reads the live parameters at every step, so the sound can be changed while it runs.
+         */
+        private void gen(int n, int g) {
+            Gen walk = new Gen(Synth.freq100(n), genSeed);
+            int f = walk.current();
+            long endAt = 0;
+            int count = 0;
+            try {
+                while (current(g)) {
+                    int[] q = new int[Synth.NPARAMS];
+                    System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
+                    int renderF = f;
+                    if (count > 0) {
+                        q[Synth.P_TUNE] = walk.tune(); // hidden: the walk colours the chord
+                        walk.form(p, q);               // hidden: sqrt2 / sqrt3 / phi shape time and filter
+                        int mode = q[Synth.P_PLAY];
+                        if (mode == Synth.PLAY_CHORD || mode == Synth.PLAY_PROG) {
+                            // diatonic: the chord of that degree in the walk's key, not a copy on every note
+                            q[Synth.P_DEG] = 7 + walk.degree(q);
+                            renderF = walk.key();
+                        }
+                    }
+                    if (isDice(q)) {
+                        q[Synth.P_SEED] = walk.roll(10000); // new roll each pass, from the walk's seed
+                    }
+                    byte[] out = null;
+                    if (audio.needsWav()) {
+                        busy = endAt == 0; // loader only for the first note: later ones render while the previous plays
+                        try {
+                            // loop renders: each step keeps sounding (seamless loop) until the next one
+                            // is ready, so a slow render never leaves a silence
+                            out = Synth.playF(renderF, q, true);
+                        } finally {
+                            busy = false;
+                        }
+                    }
+                    int[] sc = null;
+                    if (out != null) {
+                        sc = new int[scope.length];
+                        buildScope(out, sc);
+                    }
+                    if (!waitUntil(endAt, g)) {
+                        return;
+                    }
+                    int note = Synth.noteOf(f);
+                    String err;
+                    synchronized (audio) {
+                        if (!current(g)) {
+                            return;
+                        }
+                        audio.play(Synth.noteOf(renderF), q, true, out);
+                        err = audio.error();
+                    }
+                    // each step lasts a whole number of half beats at BPM (at least one pass of the loop)
+                    int ms = (int) ((long) Synth.totalSamples(q, true) * 1000 / Synth.RATE);
+                    int half = 30000 / Synth.BPM;
+                    endAt = System.currentTimeMillis() + ((ms + half - 1) / half) * half;
+                    count++;
+                    publish(out, sc, err != null ? "GEN ERR " + err
+                            : "GEN " + count + " " + Synth.noteName(note)
+                            + (count > 1 ? " " + Synth.roman(walk.degree(q)) : " I")
+                            + (isDice(q) ? " " + Synth.diceText(q) : ""));
+                    f = walk.next(q);
+                }
+            } catch (Throwable t) {
+                publish(null, null, "GEN ERR " + t);
             }
         }
 
@@ -270,9 +660,32 @@ public final class SynthScreen extends FullScreen {
             try {
                 // the WAV is rendered only for the MMAPI output; MIDI/TONE play notes directly
                 boolean needWav = audio.needsWav();
-                long t0 = System.currentTimeMillis();
-                byte[] out = needWav ? Synth.play(n, q, l) : null;
-                int renderMs = (int) (System.currentTimeMillis() - t0);
+                byte[] out = null;
+                int renderMs = -1;
+                if (needWav) {
+                    cacheFor(q, l);
+                    out = (byte[]) wavs.get(new Integer(n)); // already rendered (played or prefetched)
+                }
+                if (out != null) {
+                    // play at once
+                } else if (needWav) {
+                    int work = Synth.workSamples(q, l);
+                    if (work > 40000) {
+                        // long renders (progressions, 7th chords): say how long to wait
+                        publish(null, null, "render ~" + ((work / 1000) * msPerK / 1000 + 1) + "s...");
+                    }
+                    long t0 = System.currentTimeMillis();
+                    busy = true;
+                    try {
+                        Synth.abort = false;
+                        out = Synth.play(n, q, l);
+                    } finally {
+                        busy = false;
+                    }
+                    renderMs = (int) (System.currentTimeMillis() - t0);
+                    msPerK = Math.max(1, renderMs * 1000 / Math.max(work, 1));
+                    store(n, out);
+                }
                 if (!current(g)) {
                     return; // a newer note or a stop arrived while rendering
                 }
@@ -293,13 +706,23 @@ public final class SynthScreen extends FullScreen {
                     name = audio.name();
                 }
                 int startMs = (int) (System.currentTimeMillis() - t1);
-                String m = (out != null)
-                        ? name + " render " + renderMs + "ms start " + startMs + "ms " + (out.length / 1024) + "KB"
-                        : name + " start " + startMs + "ms";
+                String m;
+                if (out == null) {
+                    m = name + " start " + startMs + "ms";
+                } else if (renderMs < 0) {
+                    m = name + " ready (no wait) start " + startMs + "ms";
+                } else {
+                    m = name + " render " + renderMs + "ms start " + startMs + "ms " + (out.length / 1024) + "KB";
+                }
                 if (err != null) {
                     m = name + " ERR " + err;
+                } else if (isDice(q)) {
+                    m = "DICE " + Synth.diceText(q) + "  " + m;
                 }
                 publish(out, sc, m);
+                if (needWav) {
+                    queuePrefetch(n, q, l);
+                }
             } catch (Throwable t) {
                 publish(null, null, "ERR " + t);
             }
@@ -308,20 +731,123 @@ public final class SynthScreen extends FullScreen {
 
     // ------------------------------------------------------------------ input
 
+    /** ALT+1..9: save the current sound into an empty slot (or any slot after Q), else play it. */
+    private void memory(int s, boolean over) {
+        if (mem == null) {
+            msg = "MEMORY not available";
+            return;
+        }
+        if (over || !mem.full(s)) {
+            mem.put(s, p, lastNote, genOn ? genSeed : 0);
+            msg = "MEM " + (s + 1) + " saved" + (genOn ? " (GEN walk)" : "") + "  used: " + mem.used();
+            return;
+        }
+        lastNote = mem.get(s, p);
+        octave = Math.max(2, Math.min(7, lastNote / 12 - 1));
+        diceLock = true; // the stored roll stays: other keys play it in another key
+        int gs = mem.genSeed(s);
+        genOn = gs != 0;
+        if (genOn) {
+            genSeed = gs;
+        }
+        trigger();
+        msg = "MEM " + (s + 1) + (genOn ? " GEN" : "") + "  keys transpose, Q frees";
+    }
+
+    // PLAY as one simple row: DICE is a progression rolled by the dice (PLAY PROG + PROG DICE)
+    private static final String[] UI_PLAY = {"NOTE", "CHORD", "DICE", "PROG", "ARP"};
+
+    private static int uiPlay(int[] q) {
+        int m = q[Synth.P_PLAY];
+        if (m == Synth.PLAY_NOTE) {
+            return 0;
+        }
+        if (m == Synth.PLAY_CHORD) {
+            return 1;
+        }
+        if (m == Synth.PLAY_PROG) {
+            return isDice(q) ? 2 : 3;
+        }
+        return 4;
+    }
+
+    private void setUiPlay(int v) {
+        v = v < 0 ? 0 : (v > 4 ? 4 : v);
+        if (v == 0) {
+            p[Synth.P_PLAY] = Synth.PLAY_NOTE;
+        } else if (v == 1) {
+            p[Synth.P_PLAY] = Synth.PLAY_CHORD;
+        } else if (v == 2) {
+            p[Synth.P_PLAY] = Synth.PLAY_PROG;
+            p[Synth.P_PROG] = Synth.PROG_DICE;
+        } else if (v == 3) {
+            p[Synth.P_PLAY] = Synth.PLAY_PROG;
+            if (p[Synth.P_PROG] == Synth.PROG_DICE) {
+                p[Synth.P_PROG] = 0;
+            }
+        } else if (p[Synth.P_PLAY] < Synth.PLAY_ARP) {
+            p[Synth.P_PLAY] = Synth.PLAY_ARP;
+        }
+        diceLock = false;
+    }
+
+    private static boolean isDice(int[] q) {
+        return q[Synth.P_PLAY] == Synth.PLAY_PROG && q[Synth.P_PROG] == Synth.PROG_DICE;
+    }
+
     private void change(int delta) {
-        int max = Synth.PARAM_MAX[sel];
-        int v = p[sel] + delta;
+        int i = ORDER[sel];
+        if (i == PRESET_ROW) {
+            setPreset(preset + (delta > 0 ? 1 : -1));
+            return;
+        }
+        if (i == Synth.P_PLAY) {
+            setUiPlay(uiPlay(p) + (delta > 0 ? 1 : -1));
+            return;
+        }
+        if (i == Synth.P_ENGINE) {
+            // only the simple sources: SINE TRI SQUARE SUPER
+            int[] ch = Synth.ENGINE_CHOICES;
+            int at = 0;
+            for (int k = 0; k < ch.length; k++) {
+                if (ch[k] == p[i]) {
+                    at = k;
+                }
+            }
+            at += delta > 0 ? 1 : -1;
+            p[i] = ch[at < 0 ? 0 : (at >= ch.length ? ch.length - 1 : at)];
+            return;
+        }
+        int max = Synth.PARAM_MAX[i];
+        int v = p[i] + delta;
         if (v < 0) {
             v = 0;
         }
         if (v > max) {
             v = max;
         }
-        p[sel] = v;
+        p[i] = v;
+        if (i == Synth.P_LFO_DEPTH && v > 0 && p[Synth.P_LFO_DEST] == 0) {
+            p[Synth.P_LFO_DEST] = 2; // the sweep moves the filter
+        }
+    }
+
+    private void setPreset(int n) {
+        int count = Synth.PRESET_MAX + 1;
+        preset = ((n % count) + count) % count;
+        diceLock = false;
+        Synth.loadPreset(p, preset);
+        msg = Synth.PRESET_NAMES[preset];
+    }
+
+    private String hint() {
+        int i = ORDER[sel];
+        return (i == PRESET_ROW) ? "PRESET: B / N or wheel to change" : HINT[i];
     }
 
     private static boolean PARAM_FINE(int i) {
-        return i == Synth.P_BITS || i == Synth.P_ENGINE || i == Synth.P_LFO_DEST || i == Synth.P_PLAY || i == Synth.P_SCALE;
+        return i == PRESET_ROW || i == Synth.P_BITS || i == Synth.P_ENGINE || i == Synth.P_LFO_DEST || i == Synth.P_PLAY || i == Synth.P_SCALE
+                || i == Synth.P_PROG || i == Synth.P_VOICE || i == Synth.P_TUNE;
     }
 
     /** On-device probe: free RAM, audio outputs, and render time of every engine (note C4). */
@@ -364,20 +890,30 @@ public final class SynthScreen extends FullScreen {
     }
 
     protected boolean keyChar(char key, int st, int time) {
+        boolean armed = saveNext;
+        saveNext = false;
+        if (key >= '1' && key <= '9') { // ALT + W E R S D F Z X C
+            memory(key - '1', armed);
+            invalidate();
+            return true;
+        }
         char c = Character.toLowerCase(key);
         int off = noteOffset(c);
         if (off >= 0) {
             lastNote = 12 * (octave + 1) + off;
+            if (!diceLock && p[Synth.P_PLAY] == Synth.PLAY_PROG && p[Synth.P_PROG] == Synth.PROG_DICE) {
+                p[Synth.P_SEED] = (rnd.nextInt() >>> 1) % 10000; // every key = a new roll; ENTER replays it
+            }
             if (lastNote > Synth.MAX_NOTE) {
                 lastNote = Synth.MAX_NOTE;
             }
             trigger();
             return true;
         }
-        int step = (PARAM_FINE(sel)) ? 1 : 5;
+        int step = (PARAM_FINE(ORDER[sel])) ? 1 : 5;
         switch (c) {
             case 'z':
-                if (octave > 1) {
+                if (octave > 2) {
                     octave--;
                 }
                 break;
@@ -387,10 +923,12 @@ public final class SynthScreen extends FullScreen {
                 }
                 break;
             case 'c':
-                sel = (sel + Synth.NPARAMS - 1) % Synth.NPARAMS;
+                sel = (sel + ORDER.length - 1) % ORDER.length;
+                msg = hint();
                 break;
             case 'v':
-                sel = (sel + 1) % Synth.NPARAMS;
+                sel = (sel + 1) % ORDER.length;
+                msg = hint();
                 break;
             case 'b':
                 change(-step);
@@ -399,18 +937,18 @@ public final class SynthScreen extends FullScreen {
                 change(step);
                 break;
             case 'r':
+                diceLock = false;
                 Synth.randomize(p, rnd);
                 msg = "RANDOM";
                 break;
             case 'i':
+                diceLock = false;
                 preset = 0;
                 Synth.loadPreset(p, 0);
                 msg = "INIT";
                 break;
             case 'm':
-                preset = (preset + (key == 'M' ? Synth.PRESET_MAX : 1)) % (Synth.PRESET_MAX + 1);
-                Synth.loadPreset(p, preset);
-                msg = Synth.PRESET_NAMES[preset];
+                setPreset(preset + (key == 'M' ? -1 : 1));
                 break;
             case '@': // ALT+P (P alone is a note)
                 worker.request(Worker.PROBE, 0, null, false);
@@ -421,12 +959,30 @@ public final class SynthScreen extends FullScreen {
                 hold = false;
                 msg = "OUT " + audio.next();
                 break;
+            case '/': // ALT+G
+                genOn = !genOn;
+                genSeed = 1 + ((rnd.nextInt() >>> 1) % 999999); // a new walk
+                hold = false;
+                if (genOn) {
+                    trigger();
+                    return true;
+                }
+                stopSound();
+                msg = "GEN off";
+                break;
             case 'q':
                 stopSound();
                 hold = false;
-                msg = "STOP";
+                genOn = false;
+                diceLock = false;
+                saveNext = true; // next ALT+n saves over that slot
+                msg = "STOP  (ALT+1..9 now saves)";
                 break;
             case ' ':
+                if (genOn) {
+                    msg = "GEN already loops: Q or ALT+G stops";
+                    break;
+                }
                 hold = !hold;
                 if (hold) {
                     trigger();
@@ -489,14 +1045,19 @@ public final class SynthScreen extends FullScreen {
         invalidate();
     }
 
-    /** Wheel click: play last note again. */
+    /** Wheel click: SPACE in three steps (5% air, 50% ambient, 95% extreme), then play again. */
     private void wheelClick(int time) {
         if (!duplicate(time)) {
+            int sp = p[Synth.P_SPACE];
+            sp = (sp < 25) ? 50 : (sp < 75 ? 95 : 5); // 5% air -> 50% ambient -> 95% extreme -> 5%
+            p[Synth.P_SPACE] = sp;
             trigger();
+            msg = "SPACE " + sp + "%" + (sp == 5 ? " air" : (sp == 50 ? " ambient" : " extreme"));
         }
     }
 
     public boolean onClose() {
+        ticker.cancel();
         worker.shutdown();
         audio.stop();
         System.exit(0);

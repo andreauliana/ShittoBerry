@@ -51,12 +51,39 @@ public final class Tones {
         return g < 30 ? 30 : g;
     }
 
+    /** Length of one step: an arp note, or one chord / note. */
+    static int stepMs(int[] p) {
+        return Synth.isArp(p) ? Synth.stepMs(p) : Synth.lengthMs(p);
+    }
+
     /** Length of one pass of the event in ms (what a HOLD loop repeats). */
     static int passMs(int[] p, int count) {
-        if (p[Synth.P_PLAY] < 2) {
-            return Synth.lengthMs(p);
+        return count * stepMs(p);
+    }
+
+    /** How long each step sounds: arp notes at most one step; chords their gate, or all of it in HOLD. */
+    private static int gate(int[] p, boolean loop) {
+        if (Synth.isArp(p)) {
+            return arpGate(p);
         }
-        return count * Synth.stepMs(p);
+        int st = stepMs(p) - 5;
+        if (loop) {
+            return st;
+        }
+        int g = gateMs(p);
+        return g < st ? g : st;
+    }
+
+    /** MIDI notes of every step: Synth.chords made absolute and kept in range. */
+    private static int[][] steps(int note, int[] p) {
+        int[][] c = Synth.chords(note, p);
+        for (int i = 0; i < c.length; i++) {
+            for (int k = 0; k < c[i].length; k++) {
+                int n = note + c[i][k];
+                c[i][k] = n < Synth.MIN_NOTE ? Synth.MIN_NOTE : (n > Synth.MAX_NOTE ? Synth.MAX_NOTE : n);
+            }
+        }
+        return c;
     }
 
     /** Arp notes sound at most one step, so a mono tone list keeps the rhythm. */
@@ -70,31 +97,23 @@ public final class Tones {
 
     /** Builds the frequency/duration list (Hz, ms) for one event; loop repeats it to LOOP_MS. */
     public static short[] tune(int note, int[] p, boolean loop) {
-        int[] notes = Synth.eventNotes(note, p);
+        int[][] st = steps(note, p);
         TuneBuf b = new TuneBuf();
-        int pass = passMs(p, notes.length);
+        int step = stepMs(p);
+        int pass = passMs(p, st.length);
         int reps = loop ? Math.max(1, LOOP_MS / Math.max(pass, 1)) : 1;
+        int g = gate(p, loop);
         int seed = 0x1234567 + note * 7919;
         int t = 0;
         for (int r = 0; r < reps && !b.full(); r++) {
-            if (p[Synth.P_PLAY] == 0) {
-                seed = voice(b, notes[0], p, loop ? pass : gateMs(p), t, seed);
-                if (loop) {
-                    t += pass;
+            for (int k = 0; k < st.length && !b.full(); k++) {
+                if (st[k].length == 1) {
+                    seed = voice(b, st[k][0], p, g, t, seed);
+                } else {
+                    seed = chord(b, st[k], p, g, t, seed);
                 }
-            } else if (p[Synth.P_PLAY] == 1) {
-                seed = chord(b, notes, p, loop ? pass : gateMs(p), t, seed);
-                if (loop) {
-                    t += pass;
-                }
-            } else {
-                int step = Synth.stepMs(p);
-                int g = arpGate(p);
-                for (int k = 0; k < notes.length; k++) {
-                    seed = voice(b, notes[k], p, g, t, seed);
-                    b.add(0, step - g); // gap: also stops equal notes from bleeding together
-                    t += step;
-                }
+                b.add(0, step - g); // gap: also stops equal notes from bleeding together
+                t += step;
             }
         }
         return b.toArray();
@@ -246,10 +265,11 @@ public final class Tones {
      * quarter, so 1 tick = 1 ms. Chords are real chords here (the MIDI synth is polyphonic).
      */
     public static byte[] midi(int note, int[] p, boolean loop) {
-        int[] notes = Synth.eventNotes(note, p);
-        int mode = p[Synth.P_PLAY];
-        int pass = passMs(p, notes.length);
+        int[][] st = steps(note, p);
+        int step = stepMs(p);
+        int pass = passMs(p, st.length);
         int reps = loop ? Math.max(1, LOOP_MS / Math.max(pass, 1)) : 1;
+        int g = gate(p, loop);
         int vel = 70 + p[Synth.P_DRIVE] * 57 / 100;
         boolean vib = p[Synth.P_LFO_DEST] == 1 && p[Synth.P_LFO_DEPTH] > 0;
 
@@ -263,36 +283,24 @@ public final class Tones {
         }
 
         // collect note on/off times, then write them in time order
-        int max = reps * notes.length * 2;
+        int voices = st[0].length;
+        int max = reps * st.length * voices * 2;
         int[] at = new int[max];
         int[] key = new int[max];
         boolean[] on = new boolean[max];
         int n = 0;
         int t = 0;
         for (int r = 0; r < reps; r++) {
-            if (mode < 2) {
-                int g = loop ? pass - 5 : gateMs(p);
-                for (int k = 0; k < notes.length; k++) {
+            for (int c = 0; c < st.length; c++) {
+                for (int k = 0; k < st[c].length; k++) {
                     at[n] = t;
-                    key[n] = notes[k];
+                    key[n] = st[c][k];
                     on[n++] = true;
                     at[n] = t + g;
-                    key[n] = notes[k];
+                    key[n] = st[c][k];
                     on[n++] = false;
                 }
-                t += pass;
-            } else {
-                int step = Synth.stepMs(p);
-                int g = arpGate(p);
-                for (int k = 0; k < notes.length; k++) {
-                    at[n] = t;
-                    key[n] = notes[k];
-                    on[n++] = true;
-                    at[n] = t + g;
-                    key[n] = notes[k];
-                    on[n++] = false;
-                    t += step;
-                }
+                t += step;
             }
         }
         // insertion sort by time, note-offs before note-ons at the same tick
