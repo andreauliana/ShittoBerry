@@ -21,7 +21,7 @@ public final class SynthScreen extends FullScreen {
     private static final int FG = 0xFFFFFF;
     private static final int DIM = 0xB4BCC6;
     private static final int ACC = 0xB388FF; // light violet: readable on black
-    private static final int ACC2 = 0x36D1A8;
+    private static final int ACC2 = 0x6FA894;  // soft, less saturated green: end of the list, group name
 
     // Ableton-style piano: white keys on A..L, black keys on W E T Y U O P
     private static final String WHITE = "asdfghjkl";
@@ -284,7 +284,7 @@ public final class SynthScreen extends FullScreen {
         }
 
         if (wrapY >= 0) {
-            g.setColor(ACC);
+            g.setColor(ACC2);
             g.fillRect(0, wrapY, w, 2);
         }
 
@@ -295,7 +295,7 @@ public final class SynthScreen extends FullScreen {
         int mid = sy + sh / 2;
         g.setColor(PANEL);
         g.fillRect(0, sy, w, sh);
-        g.setColor(ACC2);
+        g.setColor(ACC); // the waveform in violet, like the selected row
         int half = sh / 2 - 1;
         for (int x = 0; x < w && x < scope.length; x++) {
             int a = scope[x] * half / 32768;
@@ -303,7 +303,7 @@ public final class SynthScreen extends FullScreen {
         }
         // the note you played, large, over the waveform (with what it plays: chord, prog, arp...)
         g.setFont(bigFont);
-        g.setColor(ACC);
+        g.setColor(FG); // white over the violet waveform
         String nt = Synth.noteName(lastNote);
         g.drawText(nt, PAD, sy + 2);
         g.setFont(small);
@@ -340,7 +340,7 @@ public final class SynthScreen extends FullScreen {
         // END on the last row of the list, wherever it is on screen
         for (int j = 0; j < VISIBLE; j++) {
             if ((topRow + j) % nRows == nRows - 1) {
-                g.setColor(ACC);
+                g.setColor(ACC2);
                 g.drawText("END", w - 6 - small.getAdvance("END"), TOP + j * ROW_H + 2);
             }
         }
