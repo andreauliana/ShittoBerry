@@ -2,7 +2,6 @@ package sg;
 
 import java.util.Random;
 import net.rim.device.api.system.Application;
-import net.rim.device.api.system.Display;
 import net.rim.device.api.ui.Font;
 import net.rim.device.api.ui.Graphics;
 import net.rim.device.api.ui.container.FullScreen;
@@ -34,8 +33,10 @@ public final class SynthScreen extends FullScreen {
     private final int[] p = Synth.defaults();
     private final AudioOut audio = new AudioOut();
     private final Random rnd = new Random();
-    private final int w;
-    private final int h;
+    // 8700 series screen; updated from the screen's own size in paint(). Not read from
+    // net.rim.device.api.system.Display: on OS 4.1 that class needs a RIM signature (RRT).
+    private int w = 320;
+    private int h = 240;
     private final int[] scope;
     private Font small;
 
@@ -55,8 +56,6 @@ public final class SynthScreen extends FullScreen {
 
     public SynthScreen() {
         app = Application.getApplication(); // constructed on the event thread
-        w = Display.getWidth();
-        h = Display.getHeight();
         scope = new int[w];
         try {
             small = Font.getDefault().derive(Font.PLAIN, 11);
@@ -69,6 +68,10 @@ public final class SynthScreen extends FullScreen {
     // ------------------------------------------------------------------ drawing
 
     protected void paint(Graphics g) {
+        if (getWidth() > 0 && getHeight() > 0) {
+            w = getWidth();
+            h = getHeight();
+        }
         g.setColor(BG);
         g.fillRect(0, 0, w, h);
         g.setFont(small);
@@ -116,7 +119,7 @@ public final class SynthScreen extends FullScreen {
         g.fillRect(0, sy, w, sh);
         g.setColor(ACC2);
         int half = sh / 2 - 1;
-        for (int x = 0; x < w; x++) {
+        for (int x = 0; x < w && x < scope.length; x++) {
             int a = scope[x] * half / 32768;
             g.drawLine(x, mid - a, x, mid + a);
         }
