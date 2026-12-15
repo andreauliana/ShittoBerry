@@ -67,8 +67,10 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 | `B` / `N` | Valore -/+ (passo 5, ENGINE passo 1) |
 | Wheel (rotazione) | Valore ±1 |
 | Wheel (click) | SPACE a tre passi: 5% aria → 50% ambient → 95% estremo, e risuona |
-| `Invio` | Rigioca l'ultima nota |
-| `Spazio` | HOLD: suono in loop, per campionare toni lunghi |
+| `Invio` | Preset successivo (poi i tuoi MY 1-9) |
+| `M` | Rigioca l'ultima nota |
+| `Spazio` | ARM: va avanti da solo dall'ultima nota |
+| `ALT+G` | Loop dello stesso suono, per campionare toni lunghi |
 | `Q` | Stop |
 | `R` | Preset casuale |
 | `I` | Reset parametri |
@@ -80,12 +82,12 @@ Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato dec
 
 ## Come si usa (v1.6)
 
-1. **Anteprima**: scegli il preset dalla prima riga della lista (PRESET, con `B`/`N` o la rotella) o con `M`, premi un tasto nota. Compare la barra `RENDER n%`, poi senti l'accordo o la progressione nella tonalità del tasto (C = Do, G = Sol). `ENTER` lo risuona subito senza ricalcolo.
-2. **PROG**: ogni tasto tira una progressione nuova di 2-4 accordi, mai una formula fissa; la riga di stato la scrive con i numeri romani (minuscolo = minore), es. `i7-VIadd9-iv7-VII7`. `ENTER` ripete la stessa.
-3. **ARM** (`SPACE`): va avanti da solo dall'ultima nota suonata (la root), nota dopo nota, accordo dopo accordo o progressione dopo progressione secondo PLAY, con le regole nascoste di GEN, finché non premi `Q` o di nuovo `SPACE`. Mentre è armato, un tasto nota cambia la root e riparte con una passeggiata nuova. `ALT+G` (il tasto `/`) invece ripete in loop lo stesso suono, per campionarlo. Ogni passo suona come loop continuo finché il successivo non è pronto, quindi non ci sono silenzi anche se il calcolo è lento; i cambi cadono sui mezzi battiti a 85 BPM. Evita di tornare sulle ultime 3 note (meno del 2% di ritorni nei test).
+1. **Anteprima**: scegli il preset dalla prima riga della lista (PRESET, con `B`/`N` o la rotella) o con `ENTER` (preset successivo), premi un tasto nota. Compare la barra `RENDER n%`, poi senti l'accordo o la progressione nella tonalità del tasto (C = Do, G = Sol). `M` lo risuona subito senza ricalcolo.
+2. **PROG**: ogni tasto tira una progressione nuova di 2-4 accordi, mai una formula fissa; la riga di stato la scrive con i numeri romani (minuscolo = minore), es. `i7-VIadd9-iv7-VII7`. `M` ripete la stessa.
+3. **ARM** (`SPACE`): va avanti da solo dall'ultima nota suonata (la root), nota dopo nota, accordo dopo accordo o progressione dopo progressione secondo PLAY, con le regole nascoste di GEN, finché non premi `Q` o di nuovo `SPACE`. Mentre è armato, un tasto nota cambia la root e riparte con una passeggiata nuova. Parte subito con la root da sola (~0,9 s di calcolo sull'8707), poi va accordo dopo accordo: la passeggiata stessa è la progressione (in PROG ogni accordo ha un colore, in CHORD resta semplice, mai due uguali di fila, niente diminuiti). Ogni accordo è un loop corto che costa ~2 s di calcolo, quindi cambia circa ogni 2-2,5 s e intanto il precedente continua a suonare. `ALT+G` (il tasto `/`) invece ripete in loop lo stesso suono, per campionarlo. Ogni passo suona come loop continuo finché il successivo non è pronto, quindi non ci sono silenzi anche se il calcolo è lento; i cambi cadono sui mezzi battiti a 85 BPM. Evita di tornare sulle ultime 3 note (meno del 2% di ritorni nei test).
 4. **Rotella**: gira = cambia il valore selezionato; click = SPACE a tre passi, 5% (aria) → 50% (ambient) → 95% (estremo), e risuona.
 
-In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `M` preset, `SPACE` arm, `Q` stop), a destra le funzioni a parte (`ALT+G` loop dello stesso suono, `ALT+1-9` salva in MY 1-9, `ENTER` risuona, click della rotella = SPACE). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `ENTER` risuona, `R` suono casuale, `I` init, `DEL` uscita audio, `ESC` esce.
+In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` arm, `Q` stop), a destra le funzioni a parte (`ALT+G` loop dello stesso suono, `ALT+1-9` salva in MY 1-9, `M` risuona, click della rotella = SPACE). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `M` risuona, `R` suono casuale, `I` init, `DEL` uscita audio, `ESC` esce.
 
 | Gruppo | Parametri |
 |---|---|
@@ -119,7 +121,7 @@ Ogni suono va calcolato prima di partire (circa 63 ms ogni 1000 campioni-voce su
 
 Nove posti, salvati sul telefono (RecordStore MIDP, niente firma; `sign-test.bat` lo controlla con `P12_RecordStore`).
 - `ALT+1..9` salva il suono attuale in MY n (sovrascrive): tutti i parametri, la nota, il tiro di PROG e, se GEN è acceso, il seme della passeggiata.
-- I posti pieni compaiono in fondo alla riga PRESET (dopo i preset, `M` o `B`/`N`). Caricato un MY, premi un tasto nota per suonarlo, `ENTER` suona la nota salvata. In PROG i tasti **trasportano** gli stessi accordi in un'altra tonalità invece di tirarne di nuovi; `Q` libera. Se era salvato con ARM acceso, `SPACE` rifà la stessa passeggiata.
+- I posti pieni compaiono in fondo alla riga PRESET (dopo i preset, `ENTER` o `B`/`N`). Caricato un MY, premi un tasto nota per suonarlo, `M` suona la nota salvata. In PROG i tasti **trasportano** gli stessi accordi in un'altra tonalità invece di tirarne di nuovi; `Q` libera. Se era salvato con ARM acceso, `SPACE` rifà la stessa passeggiata.
 
 ### La nota root
 

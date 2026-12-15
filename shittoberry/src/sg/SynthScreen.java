@@ -81,7 +81,8 @@ public final class SynthScreen extends FullScreen {
         "RELEASE: fade at the end (pads)",
         "SPACE: reverb + delay (wheel click)",
         "SEED",
-        "DEG"
+        "DEG",
+        "SHAPE"
     };
 
     // bottom help, always visible: main keys on the left, extra functions on the right
@@ -89,14 +90,14 @@ public final class SynthScreen extends FullScreen {
         {"C  V", "list up / down"},
         {"B  N", "value - / +"},
         {"Z  X", "octave"},
-        {"M", "preset / MY"},
+        {"ENTER", "next preset / MY"},
         {"SPACE  Q", "arm / stop"}
     };
     // functions on ALT, kept apart in their own column and colour
     private static final String[][] KEYS_RIGHT = {
         {"ALT+G", "loop same"},
         {"ALT+1-9", "save MY 1-9"},
-        {"ENTER", "play again"},
+        {"M", "play again"},
         {"WHEEL", "click: space"}
     };
     private static final int HELP_LH = 11; // line height of the bottom help
@@ -636,23 +637,45 @@ public final class SynthScreen extends FullScreen {
             int f = walk.current();
             long endAt = 0;
             int count = 0;
+            int lastDeg = 0; // starts on the root (I)
             try {
                 while (current(g)) {
                     int[] q = new int[Synth.NPARAMS];
                     System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
                     int renderF = f;
-                    if (count > 0) {
+                    int mode = q[Synth.P_PLAY];
+                    String chordTxt = null;
+                    if (count == 0) {
+                        // starts at once: the root alone, a short drone (~1 s to render), then the chords
+                        if (mode != Synth.PLAY_ARP && mode != Synth.PLAY_ARP_RND) {
+                            q[Synth.P_PLAY] = Synth.PLAY_NOTE;
+                            q[Synth.P_LENGTH] = Math.min(q[Synth.P_LENGTH], 15);
+                        }
+                    } else {
                         q[Synth.P_TUNE] = walk.tune(); // hidden: the walk colours the chord
                         walk.form(p, q);               // hidden: sqrt2 / sqrt3 / phi shape time and filter
-                        int mode = q[Synth.P_PLAY];
                         if (mode == Synth.PLAY_CHORD || mode == Synth.PLAY_PROG) {
-                            // diatonic: the chord of that degree in the walk's key, not a copy on every note
-                            q[Synth.P_DEG] = 7 + walk.degree(q);
+                            // chord by chord: the walk IS the progression (diatonic, in the walk's key).
+                            // PROG gives each chord a colour (sus, add9, 6...), CHORD keeps it plain.
+                            int d = walk.degree(q);
+                            if (d == lastDeg) {
+                                d += 3; // never the same chord twice: up a fourth, the strongest move
+                            }
+                            if (Synth.diminished(q, d)) {
+                                d += 2; // a third up instead of a diminished chord
+                            }
+                            d %= Synth.scaleSize(q);
+                            lastDeg = d;
+                            q[Synth.P_DEG] = 7 + d;
+                            q[Synth.P_PLAY] = Synth.PLAY_CHORD;
+                            q[Synth.P_SHAPE] = (mode == Synth.PLAY_PROG) ? Synth.shapeOf(q[Synth.P_VOICE], walk.roll(1000)) : 0;
+                            // a short seamless loop: about 2 s of work on the 8707 whatever the voices,
+                            // so the next chord is ready soon (it keeps sounding until then)
+                            int maxMs = 2000 / Synth.chordVoices(q);
+                            q[Synth.P_LENGTH] = Math.max(1, Math.min(q[Synth.P_LENGTH], (maxMs - 100) / 40));
                             renderF = walk.key();
+                            chordTxt = Synth.chordName(q, d, q[Synth.P_SHAPE]);
                         }
-                    }
-                    if (isProg(q)) {
-                        q[Synth.P_SEED] = walk.roll(10000); // new roll each pass, from the walk's seed
                     }
                     byte[] out = null;
                     if (audio.needsWav()) {
@@ -689,8 +712,7 @@ public final class SynthScreen extends FullScreen {
                     count++;
                     publish(out, sc, err != null ? "ARM ERR " + err
                             : "ARM " + count + " " + Synth.noteName(note)
-                            + (count > 1 ? " " + Synth.roman(walk.degree(q)) : " I")
-                            + (isProg(q) ? " " + Synth.progText(q) : ""));
+                            + (chordTxt != null ? " " + chordTxt : (count > 1 ? " " + Synth.roman(walk.degree(q)) : " I")));
                     f = walk.next(q);
                 }
             } catch (Throwable t) {
@@ -916,7 +938,7 @@ public final class SynthScreen extends FullScreen {
         octave = Math.max(2, Math.min(7, lastNote / 12 - 1));
         diceLock = p[Synth.P_PLAY] == Synth.PLAY_PROG; // the saved chords stay: keys transpose them
         pendingSeed = mem.genSeed(s);
-        msg = "MY " + (s + 1) + ": play a key, ENTER = " + Synth.noteName(lastNote)
+        msg = "MY " + (s + 1) + ": play a key, M = " + Synth.noteName(lastNote)
                 + (pendingSeed != 0 ? ", SPACE its ARM" : "");
     }
 
@@ -980,7 +1002,7 @@ public final class SynthScreen extends FullScreen {
         if (off >= 0) {
             lastNote = 12 * (octave + 1) + off;
             if (!diceLock && p[Synth.P_PLAY] == Synth.PLAY_PROG) {
-                p[Synth.P_SEED] = (rnd.nextInt() >>> 1) % 10000; // every key = new chords; ENTER replays them
+                p[Synth.P_SEED] = (rnd.nextInt() >>> 1) % 10000; // every key = new chords; M replays them
             }
             if (lastNote > Synth.MAX_NOTE) {
                 lastNote = Synth.MAX_NOTE;
@@ -1028,9 +1050,9 @@ public final class SynthScreen extends FullScreen {
                 Synth.loadPreset(p, 0);
                 msg = "INIT";
                 break;
-            case 'm':
-                setPreset(preset + (key == 'M' ? -1 : 1));
-                break;
+            case 'm': // next to B / N: only replays, a slip changes nothing
+                trigger();
+                return true;
             case '@': // ALT+P (P alone is a note)
                 worker.request(Worker.PROBE, 0, null, false);
                 msg = "probe...";
@@ -1073,9 +1095,9 @@ public final class SynthScreen extends FullScreen {
                     stopSound();
                 }
                 break;
-            case '\n':
-                trigger();
-                return true;
+            case '\n': // ENTER, far from B / N: next preset (then your MY slots)
+                setPreset(preset + 1);
+                break;
             case (char) 27:
                 onClose();
                 return true;

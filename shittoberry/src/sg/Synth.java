@@ -62,7 +62,8 @@ public final class Synth {
     public static final int P_SPACE = 20;   // small reverb + dotted-1/8 delay in one knob (mono: no ping-pong)
     public static final int P_SEED = 21;    // hidden: which roll PROG uses (a new one on every key)
     public static final int P_DEG = 22;     // hidden: chords start on scale degree P_DEG - 7 (GEN walks it)
-    public static final int NPARAMS = 23;
+    public static final int P_SHAPE = 23;   // hidden: colour of a CHORD (ARM walks it), 0 = plain
+    public static final int NPARAMS = 24;
 
     /** Base tempo: PROG chords snap to half beats, ECHO is a dotted eighth, GEN keeps the grid. */
     public static final int BPM = 85;
@@ -72,10 +73,10 @@ public final class Synth {
     public static final String[] PARAM_NAMES = {
         "ENGINE", "TONE", "COLOR", "LENGTH", "ATTACK", "DECAY", "CUTOFF", "CRUSH", "DRIVE",
         "LFO RATE", "LFO DEPTH", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS",
-        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG"
+        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE"
     };
     public static final int[] PARAM_MAX = {
-        ENGINES - 1, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20
+        ENGINES - 1, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3
     };
 
     /** The engines offered on screen (the others stay for the probe): simple sources only. */
@@ -234,6 +235,9 @@ public final class Synth {
         if (n <= P_DEG) {
             p[P_DEG] = 7; // chords on the root you press
         }
+        if (n <= P_SHAPE) {
+            p[P_SHAPE] = 0; // plain chord
+        }
         if (n <= P_SPACE) {
             p[P_SPACE] = 5; // always a little air
         }
@@ -272,6 +276,7 @@ public final class Synth {
         p[P_SPACE] = rnd(r, 5, 60);
         p[P_SEED] = rnd(r, 0, 9999);
         p[P_DEG] = 7;
+        p[P_SHAPE] = 0;
     }
 
     /** Most voice-milliseconds one event may cost: about 20 s of rendering and ~2 MB on the 8707. */
@@ -574,6 +579,27 @@ public final class Synth {
             g.half[big]--;
         }
         return g;
+    }
+
+    /** A weighted chord colour for v voices from a roll r in 0..999 (ARM uses it chord by chord). */
+    public static int shapeOf(int v, int r) {
+        int[] w = SHAPE_W[v];
+        int sum = 0;
+        for (int k = 0; k < w.length; k++) {
+            sum += w[k];
+        }
+        int x = r * sum / 1000;
+        int k = 0;
+        while (k < w.length - 1 && x >= w[k]) {
+            x -= w[k];
+            k++;
+        }
+        return k;
+    }
+
+    /** True if the triad on scale degree d is diminished (left out: not for pop / R&B). */
+    public static boolean diminished(int[] p, int d) {
+        return degreeSemi(p, d + 4) - degreeSemi(p, d) == 6;
     }
 
     /** Samples of each chord of the rolled progression. */
@@ -975,7 +1001,7 @@ public final class Synth {
         int shift = p[P_DEG] - 7; // GEN: the chord on another degree of the same key (diatonic)
         int v = p[P_VOICE];
         int[] degs = {0};
-        int[] shapes = {0};
+        int[] shapes = {Math.min(p[P_SHAPE], SHAPES[v].length - 1)};
         if (mode == PLAY_PROG) {
             Prog g = progRoll(p);
             degs = g.deg;
