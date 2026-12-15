@@ -2,6 +2,7 @@
 rem ShittoBerry build - Windows XP SP3, JDK 5, BlackBerry JDE 4.1.0
 rem
 rem   build.bat        WAV (MMAPI) + MIDI + TONE outputs   (normal build)
+rem   build.bat wav    WAV only, no Alert API (MIDI/TONE)  (test: "attempts to access a secure API")
 rem   build.bat lite   MIDI + TONE only, no MMAPI reference (if the phone says "Player not found")
 rem
 rem The JDE must NOT be newer than the phone OS: the 8707 has 4.1.0, so use JDE 4.1.0.
@@ -15,12 +16,18 @@ if not exist "%JDE%\lib\net_rim_api.jar" goto nojde
 if not exist "%JDK%\bin\javac.exe" goto nojdk
 if not exist src\sg\Synth.java goto nosrc
 
-set SRC=src\sg\Synth.java src\sg\Tones.java src\sg\Sound.java src\sg\AlertSound.java src\sg\AudioOut.java src\sg\SynthScreen.java src\sg\ShittoBerry.java
+set SRC=src\sg\Synth.java src\sg\Sound.java src\sg\AudioOut.java src\sg\SynthScreen.java src\sg\ShittoBerry.java
 if /i "%1"=="lite" goto lite
-set SRC=%SRC% src\sg\MmapiSound.java
+if /i "%1"=="wav" goto wav
+set SRC=%SRC% src\sg\MmapiSound.java src\sg\Tones.java src\sg\AlertSound.java
 echo Build: WAV + MIDI + TONE
 goto build
+:wav
+set SRC=%SRC% src\sg\MmapiSound.java
+echo Build: WAV only (no Alert API)
+goto build
 :lite
+set SRC=%SRC% src\sg\Tones.java src\sg\AlertSound.java
 echo Build: LITE (MIDI + TONE, no MMAPI)
 :build
 if exist ShittoBerry.cod del ShittoBerry.cod

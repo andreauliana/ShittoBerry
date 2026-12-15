@@ -12,8 +12,21 @@ public final class AlertSound extends Sound {
     private final boolean midi;
     private boolean playing;
 
-    public AlertSound(boolean midi) {
+    /** Created by name from AudioOut (no-argument constructor): the MIDI flavour. */
+    public AlertSound() {
+        this(true);
+    }
+
+    private AlertSound(boolean midi) {
         this.midi = midi;
+    }
+
+    /** MIDI if the phone has it, then TONE (always offered; an error shows if it is missing). */
+    public Sound[] all() {
+        if (hasMidi()) {
+            return new Sound[] {this, new AlertSound(false)};
+        }
+        return new Sound[] {new AlertSound(false)};
     }
 
     /** Which Alert outputs this phone has. */

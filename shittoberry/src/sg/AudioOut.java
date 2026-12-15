@@ -4,26 +4,33 @@ import java.util.Vector;
 
 /**
  * Picks and switches the audio output: WAV (MMAPI, plays the real synth) if present, then MIDI
- * and TONE (RIM Alert API). Thread-safe: called from the render thread and the UI thread.
+ * and TONE (RIM Alert API) if present. Thread-safe: called from the render thread and the UI thread.
  */
 public final class AudioOut {
 
     private final Vector outs = new Vector();
     private int cur = 0;
     private String error;
-    private String mmapiError;
+    private String missing;
 
     public AudioOut() {
+        // by name, so this class links against neither MMAPI nor the Alert API
+        add("sg.MmapiSound");
+        add("sg.AlertSound");
+        if (outs.size() == 0) {
+            outs.addElement(new Silent());
+        }
+    }
+
+    private void add(String cls) {
         try {
-            // by name, so this class does not link against MMAPI
-            outs.addElement((Sound) Class.forName("sg.MmapiSound").newInstance());
+            Sound[] s = ((Sound) Class.forName(cls).newInstance()).all();
+            for (int i = 0; i < s.length; i++) {
+                outs.addElement(s[i]);
+            }
         } catch (Throwable t) {
-            mmapiError = t.toString();
+            missing = (missing == null ? "" : missing + " ") + "no-" + cls.substring(3);
         }
-        if (AlertSound.hasMidi()) {
-            outs.addElement(new AlertSound(true));
-        }
-        outs.addElement(new AlertSound(false)); // TONE: always offered, error shows if missing
     }
 
     private Sound sound() {
@@ -72,9 +79,31 @@ public final class AudioOut {
             }
             b.append(((Sound) outs.elementAt(i)).info());
         }
-        if (mmapiError != null) {
-            b.append(" no-mmapi");
+        if (missing != null) {
+            b.append(' ').append(missing);
         }
         return b.toString();
+    }
+
+    /** Used only when the build contains no output at all. */
+    private static final class Silent extends Sound {
+        public String name() {
+            return "NONE";
+        }
+
+        public boolean needsWav() {
+            return false;
+        }
+
+        public void play(int note, int[] p, boolean loop, byte[] wav) throws Exception {
+            throw new Exception("no audio output in this build");
+        }
+
+        public void stop() {
+        }
+
+        public String info() {
+            return "none";
+        }
     }
 }
