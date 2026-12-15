@@ -469,6 +469,27 @@ public final class Synth {
         return out;
     }
 
+    /**
+     * The MIDI notes of one event, in play order: 1 for NOTE, 3 for CHORD (root, 3rd, 5th of the
+     * scale), 8 for ARP. Used by the tone/MIDI outputs, which play notes instead of a rendered WAV.
+     */
+    public static int[] eventNotes(int note, int[] p) {
+        note = clampNote(note);
+        int mode = p[P_PLAY];
+        if (mode == 0) {
+            return new int[] {note};
+        }
+        if (mode == 1) {
+            return new int[] {note, clampNote(note + semi(p[P_SCALE], 2)), clampNote(note + semi(p[P_SCALE], 4))};
+        }
+        int[] seq = arpSeq(mode, note);
+        int[] out = new int[8];
+        for (int k = 0; k < 8; k++) {
+            out[k] = clampNote(note + semi(p[P_SCALE], seq[k]));
+        }
+        return out;
+    }
+
     private static int[] arpSeq(int mode, int seed) {
         int[] s = new int[8];
         int rng = 0x2545F491 + seed * 7919;
