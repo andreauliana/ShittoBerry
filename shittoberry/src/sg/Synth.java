@@ -328,6 +328,39 @@ public final class Synth {
         p[P_CHORUS] = rnd(r, 0, 2);
     }
 
+    // the orchestrina: which presets can take over a role (by name), so GEN changes instrument musically
+    private static final String ROLE_CHORDS = "|FOG PAD|CHOIR|TAPE DRIFT|DARK|CATHEDRAL|PWM PAD|FM PIANO|LOFI KEYS|";
+    private static final String ROLE_ARP = "|GLASS ARP|BOWL|FM PIANO|LOFI KEYS|INIT|PWM PAD|";
+    private static final String ROLE_MELODY = "|BOWL|GLASS ARP|FM PIANO|CHOIR|PWM PAD|INIT|";
+
+    /**
+     * GEN orchestrina: another preset for the same role as the current PLAY (chords, arp, melody),
+     * never the one playing now. dice(n) = 0..n-1 from the generative walk. -1 if none fits.
+     */
+    public static int ensemble(int[] p, int current, int dice) {
+        int m = p[P_PLAY];
+        String role = (m == PLAY_ARP || m == PLAY_ARP_RND) ? ROLE_ARP
+                : (m == PLAY_NOTE ? ROLE_MELODY : ROLE_CHORDS);
+        int count = 0;
+        for (int i = 0; i <= PRESET_MAX; i++) {
+            if (i != current && role.indexOf("|" + PRESET_NAMES[i] + "|") >= 0) {
+                count++;
+            }
+        }
+        if (count == 0) {
+            return -1;
+        }
+        int k = dice % count;
+        for (int i = 0; i <= PRESET_MAX; i++) {
+            if (i != current && role.indexOf("|" + PRESET_NAMES[i] + "|") >= 0) {
+                if (k-- == 0) {
+                    return i;
+                }
+            }
+        }
+        return -1;
+    }
+
     // GEN (ALT+G) space proportions: 1, sqrt2, phi (x10000)
     private static final int[] GEN_SPACE = {10000, 14142, 16180};
 

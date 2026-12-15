@@ -121,6 +121,7 @@ public final class SynthScreen extends FullScreen {
     private int lastNote = 60;
     private boolean hold = false;
     private boolean genOn = false;
+    private boolean orchestra = false;     // ALT+G: ARM also changes instrument now and then
     private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
     private boolean diceLock = false;      // after a recall: keys transpose the stored roll
     private String flash = null;           // SAVE / LOAD feedback: a short lime sweep
@@ -302,7 +303,7 @@ public final class SynthScreen extends FullScreen {
         int sh = msgY - 4 - sy;
         int mid = sy + sh / 2;
         // waveform, no frame: thin bars (every other pixel, half the drawing work), the peaks in
-        // lime green and the body (average level) in violet, like a sampler display
+        // violet and the body (average level) in lime green, like a sampler display
         int half = sh / 2 - 1;
         int top = 4096; // auto-zoom: quiet pads fill the display too (never more than 8x)
         for (int x = 0; x < scope.length; x++) {
@@ -311,9 +312,9 @@ public final class SynthScreen extends FullScreen {
         for (int x = 0; x < w && x < scope.length; x += 2) {
             int pk = (scope[x] & 0xFFFF) * half / top;
             int av = ((scope[x] >>> 16) << 1) * half / top;
-            g.setColor(WAVE_DIM);
+            g.setColor(ACC); // peaks violet
             g.drawLine(x, mid - pk, x, mid + pk);
-            g.setColor(ACC);
+            g.setColor(WAVE_DIM); // body lime
             g.drawLine(x, mid - av, x, mid + av);
         }
         // the note you played, large, over the waveform (with what it plays: chord, prog, arp...)
@@ -702,8 +703,23 @@ public final class SynthScreen extends FullScreen {
             long endAt = 0;
             int count = 0;
             int lastDeg = 0; // starts on the root (I)
+            int sectionLeft = walk.section();
+            String changed = null;
             try {
                 while (current(g)) {
+                    if (orchestra && count > 0 && --sectionLeft <= 0) {
+                        // orchestrina: at the end of a section (sqrt2 / sqrt3 / phi long) another
+                        // instrument takes over, with a chance of 1/phi (62%); presets of the same role only
+                        sectionLeft = walk.section();
+                        if (walk.roll(1000) < 618 && slotOf(preset) < 0) {
+                            int nx = Synth.ensemble(p, preset, walk.roll(997));
+                            if (nx >= 0) {
+                                preset = nx;
+                                Synth.loadSound(p, nx);
+                                changed = Synth.PRESET_NAMES[nx];
+                            }
+                        }
+                    }
                     int[] q = new int[Synth.NPARAMS];
                     System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
                     int renderF = f;
@@ -776,7 +792,9 @@ public final class SynthScreen extends FullScreen {
                     count++;
                     publish(out, sc, err != null ? "ARM ERR " + err
                             : "ARM " + count + " " + Synth.noteName(note)
-                            + (chordTxt != null ? " " + chordTxt : (count > 1 ? " " + Synth.roman(walk.degree(q)) : " I")));
+                            + (chordTxt != null ? " " + chordTxt : (count > 1 ? " " + Synth.roman(walk.degree(q)) : " I"))
+                            + (changed != null ? "  > " + changed : ""));
+                    changed = null;
                     f = walk.next(q);
                 }
             } catch (Throwable t) {
@@ -913,6 +931,7 @@ public final class SynthScreen extends FullScreen {
         setPreset(Synth.PRESET_MAX + 1 + mySlotsBefore(s)); // LOAD
         if (wasOn || pendingSeed != 0) {
             genOn = true; // saved with ARM: walks again from the saved note
+            orchestra = false;
             genSeed = pendingSeed != 0 ? pendingSeed : genSeed;
             pendingSeed = 0;
         }
@@ -1200,6 +1219,7 @@ public final class SynthScreen extends FullScreen {
                 break;
             case ' ': // ARM: goes on by itself from the last note (the hidden GEN rules)
                 genOn = !genOn;
+                orchestra = true; // ARM: the orchestrina changes instrument by sections
                 // a new walk, or the one saved in the INT slot just loaded
                 genSeed = pendingSeed != 0 ? pendingSeed : 1 + ((rnd.nextInt() >>> 1) % 999999);
                 pendingSeed = 0;
@@ -1216,6 +1236,7 @@ public final class SynthScreen extends FullScreen {
                 stopSound();
                 hold = false;
                 genOn = false;
+                orchestra = false;
                 diceLock = false;
                 msg = "STOP";
                 break;
@@ -1223,12 +1244,18 @@ public final class SynthScreen extends FullScreen {
                 stopSound();
                 hold = false;
                 diceLock = false;
+                if (slotOf(preset) < 0) {
+                    // the orchestrina starts on an instrument of its own choice (any built-in sound)
+                    preset = (rnd.nextInt() >>> 1) % (Synth.PRESET_MAX + 1);
+                    Synth.loadSound(p, preset);
+                }
                 String idea = Synth.solution(p, rnd);
                 genOn = true;
+                orchestra = true;
                 genSeed = 1 + ((rnd.nextInt() >>> 1) % 999999);
                 pendingSeed = 0;
                 trigger();
-                msg = "GEN: " + idea + " " + UI_PLAY[uiPlay(p)] + " " + Synth.chordVoices(p) + "v  SPACE stops";
+                msg = "GEN: " + idea + " on " + presetName(preset) + "  SPACE stops";
                 return true;
             case '"': // ALT+L: loop the same sound (for sampling)
                 if (genOn) {

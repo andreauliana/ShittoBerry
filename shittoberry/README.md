@@ -160,3 +160,7 @@ Servono `javac` 8+ e `python3` con `numpy`.
 - v1.1: parametro BITS (16/14/12/10/8 bit), i preset R* partono a 12 bit
 - Render e avvio del Player su un thread separato: la tastiera non si blocca più durante i suoni lunghi; se premi più note durante un render vince l'ultima, `Q` annulla anche il render in corso
 - Rotella: gestita con `trackwheelRoll`/`trackwheelClick` (le sole API presenti su BBOS 4.1) oltre a `navigationMovement`/`navigationClick` (4.2+)
+
+### Orchestrina (ARM e ALT+G)
+
+In ARM la musica va avanti a **sezioni** (4 passi per 1, √2, √3, φ...: da 3 a 7 passi). Alla fine di ogni sezione, con probabilità 1/φ (62%), entra un altro strumento adatto al ruolo: per accordi e PROG i pad e le tastiere (FOG PAD, CHOIR, TAPE DRIFT, DARK, CATHEDRAL, PWM PAD, FM PIANO, LOFI KEYS), per ARP i suoni corti (GLASS ARP, BOWL, FM PIANO, LOFI KEYS, INIT, PWM PAD), per le melodie BOWL, GLASS ARP, FM PIANO, CHOIR, PWM PAD, INIT. La riga di stato scrive `> NOME` quando cambia, e la riga PRESET lo segue. `ALT+G` sceglie anche lo strumento di partenza. Con un INT caricato il suono resta il tuo.

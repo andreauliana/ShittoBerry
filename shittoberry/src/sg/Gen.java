@@ -146,6 +146,12 @@ public final class Gen {
         move = move + " len x" + a + " cut x" + c;
     }
 
+    /** Steps in the next section of the orchestrina: 4 x (1, sqrt2, sqrt3, phi, 1/sqrt2...), at least 3. */
+    public int section() {
+        int n = (4 * FORM[pick(FORM_W)] + 5000) / 10000;
+        return n < 3 ? 3 : n;
+    }
+
     private static int clamp(int v, int lo, int hi) {
         return v < lo ? lo : (v > hi ? hi : v);
     }
