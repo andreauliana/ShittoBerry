@@ -97,7 +97,7 @@ BITS e LFO DEST non sono più nella lista (restano nei preset). Riga d'aiuto in 
 - **Piccola orchestra**: ogni voce è stonata di pochi cent e parte qualche millisecondo dopo l'altra (strum di 0-23 ms), come mani sulla tastiera. Nelle progressioni ogni accordo finisce esattamente dove comincia il successivo, anche con RELEASE lungo: le voci non si accavallano.
 
 - **85 BPM**: in PROG gli accordi durano mezzi battiti interi, il campione è già a tempo. Niente batteria.
-- **Niente basso**: negli accordi le voci sotto il La2 (110 Hz) salgono di un'ottava.
+- **Basso**: nessuno strumento di basso a parte. Gli accordi possono scendere sotto i 110 Hz (droni), solo le voci sotto i 60 Hz (zona kick) salgono di un'ottava. Nessun filtro aggiunto.
 - **Audio**: WAV mono 16 bit a 16 kHz, tutto sintetizzato dalla CPU (nessun campione salvato). BITS scende fino a 8 bit per la grana.
 - **CPU**: inviluppo ogni 8 campioni, niente divisioni per campione, note comuni tra accordi calcolate una volta; `test/CpuDemo` stima il render di ogni preset sull'8707 (2-7 s).
 

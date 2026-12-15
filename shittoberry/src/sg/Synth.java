@@ -807,8 +807,8 @@ public final class Synth {
     }
 
     /** Key frequency x100 -> semitones (freq false) or frequencies x100 (freq true) of every step. */
-    /** Chords and arps stay out of the bass: voices under A2 (110 Hz) go up an octave. */
-    public static final int LOW_F100 = 11000;
+    /** Only a floor against mud: chord / arp voices under 60 Hz (kick range) go up an octave; nothing is filtered. */
+    public static final int LOW_F100 = 6000;
 
     private static int[][] plan(int base, int[] p, boolean freq) {
         int[][] o = plan0(base, p, freq);
