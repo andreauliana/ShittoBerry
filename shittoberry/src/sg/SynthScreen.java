@@ -42,6 +42,7 @@ public final class SynthScreen extends FullScreen {
     private Font small;
     private Font keyFont;
     private Font labelFont;
+    private Font bigFont;
 
     private static final int VISIBLE = 6;
 
@@ -131,11 +132,15 @@ public final class SynthScreen extends FullScreen {
             small = Font.getDefault();
         }
         try {
+            bigFont = Font.getDefault().derive(Font.BOLD, 24);
             keyFont = Font.getDefault().derive(Font.BOLD, 11);
             labelFont = Font.getDefault().derive(Font.PLAIN, 11);
         } catch (Throwable t) {
             keyFont = small;
             labelFont = small;
+        }
+        if (bigFont == null) {
+            bigFont = small;
         }
         try {
             mem = new Memory();
@@ -232,6 +237,15 @@ public final class SynthScreen extends FullScreen {
             int a = scope[x] * half / 32768;
             g.drawLine(x, mid - a, x, mid + a);
         }
+        // the note you played, large, over the waveform (with what it plays: chord, prog, arp...)
+        g.setFont(bigFont);
+        g.setColor(ACC);
+        String nt = Synth.noteName(lastNote);
+        g.drawText(nt, PAD, sy + 2);
+        g.setFont(small);
+        g.setColor(FG);
+        String what = Synth.PLAY_NAMES[p[Synth.P_PLAY]] + "  " + Synth.SCALE_NAMES[p[Synth.P_SCALE]];
+        g.drawText(what, PAD + bigFont.getAdvance(nt) + 8, sy + 4);
         if (busy) {
             // loader: how much of the render is done
             int pc = Synth.progress();
