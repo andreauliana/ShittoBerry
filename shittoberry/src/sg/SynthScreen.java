@@ -95,7 +95,8 @@ public final class SynthScreen extends FullScreen {
     };
     // functions on ALT, kept apart in their own column and colour
     private static final String[][] KEYS_RIGHT = {
-        {"ALT+G", "loop same"},
+        {"ALT+G", "gen: auto idea"},
+        {"ALT+L", "loop same"},
         {"ALT+1-9", "save MY 1-9"},
         {"M", "play again"},
         {"WHEEL", "click: space"}
@@ -1083,7 +1084,18 @@ public final class SynthScreen extends FullScreen {
                 diceLock = false;
                 msg = "STOP";
                 break;
-            case '/': // ALT+G: loop the same sound (for sampling)
+            case '/': // ALT+G: GEN looks at the sound and starts a generative idea for it (with ARM)
+                stopSound();
+                hold = false;
+                diceLock = false;
+                String idea = Synth.solution(p, rnd);
+                genOn = true;
+                genSeed = 1 + ((rnd.nextInt() >>> 1) % 999999);
+                pendingSeed = 0;
+                trigger();
+                msg = "GEN: " + idea + " " + UI_PLAY[uiPlay(p)] + " " + Synth.chordVoices(p) + "v  SPACE stops";
+                return true;
+            case '"': // ALT+L: loop the same sound (for sampling)
                 if (genOn) {
                     msg = "ARM is on: SPACE or Q stops it first";
                     break;

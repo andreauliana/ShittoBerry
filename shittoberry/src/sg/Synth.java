@@ -279,6 +279,71 @@ public final class Synth {
         p[P_SHAPE] = 0;
     }
 
+    // GEN (ALT+G) space proportions: 1, sqrt2, phi (x10000)
+    private static final int[] GEN_SPACE = {10000, 14142, 16180};
+
+    /**
+     * GEN: looks at the sound you have now and picks a way to play it, then ARM runs it.
+     * Slow sounds (long attack or release, SINE / SUPER) lean to a PAD of rich chords, short
+     * ones (SQUARE / TRI, quick attack) to an ARP, the rest to CHORDS or a MELODY of single notes.
+     * A weighted dice roll (prime weights), so the same sound can get another idea next time.
+     * Changes PLAY, VOICES, LENGTH, RELEASE and SPACE in p; returns a short label for the screen.
+     */
+    public static String solution(int[] p, Random r) {
+        int e = p[P_ENGINE];
+        boolean slow = attackMs(p) >= 120 || p[P_RELEASE] >= 50;
+        boolean quick = attackMs(p) < 30 && (p[P_DECAY] < 60 || p[P_RELEASE] < 25);
+        int[] w = {
+            5 + (slow ? 13 : 0) + ((e == E_SUPER || e == E_SINE) ? 5 : 0),          // PAD
+            7 + (quick ? 0 : 2),                                                     // CHORDS
+            2 + (quick ? 13 : 0) + (e == E_SQUARE ? 5 : (e == E_TRI ? 3 : 0)),       // ARP
+            3 + ((e == E_TRI || e == E_SINE) ? 2 : 0)                                // MELODY
+        };
+        int sum = 0;
+        for (int k = 0; k < w.length; k++) {
+            sum += w[k];
+        }
+        int x = rnd(r, 0, sum - 1);
+        int pick = 0;
+        while (x >= w[pick]) {
+            x -= w[pick];
+            pick++;
+        }
+        int sp = GEN_SPACE[rnd(r, 0, GEN_SPACE.length - 1)];
+        String what;
+        switch (pick) {
+            case 0:
+                p[P_PLAY] = PLAY_PROG;
+                p[P_VOICE] = rnd(r, 0, 4) < 3 ? 2 : 1;
+                p[P_LENGTH] = Math.max(p[P_LENGTH], 45);
+                p[P_RELEASE] = Math.max(p[P_RELEASE], 50);
+                p[P_SPACE] = Math.max(p[P_SPACE], 30 * sp / 10000);
+                what = "PAD";
+                break;
+            case 1:
+                p[P_PLAY] = PLAY_CHORD;
+                p[P_VOICE] = 1;
+                p[P_LENGTH] = Math.max(p[P_LENGTH], 25);
+                p[P_SPACE] = Math.max(p[P_SPACE], 20 * sp / 10000);
+                what = "CHORDS";
+                break;
+            case 2:
+                p[P_PLAY] = PLAY_ARP;
+                p[P_VOICE] = rnd(r, 0, 1) + 1;
+                p[P_SPACE] = Math.max(p[P_SPACE], 25 * sp / 10000);
+                what = "ARP";
+                break;
+            default:
+                p[P_PLAY] = PLAY_NOTE;
+                p[P_LENGTH] = Math.max(p[P_LENGTH], 20);
+                p[P_SPACE] = Math.max(p[P_SPACE], 30 * sp / 10000);
+                what = "MELODY";
+                break;
+        }
+        p[P_SHAPE] = 0;
+        return what;
+    }
+
     /** Most voice-milliseconds one event may cost: about 20 s of rendering and ~2 MB on the 8707. */
     public static final int MAX_VOICE_MS = 20000;
 
