@@ -1,7 +1,6 @@
 package sg;
 
 import java.util.Random;
-import javax.microedition.media.Manager;
 import net.rim.device.api.system.Application;
 import net.rim.device.api.system.Display;
 import net.rim.device.api.ui.Font;
@@ -48,7 +47,6 @@ public final class SynthScreen extends FullScreen {
     private int octave = 4;
     private int lastNote = 60;
     private boolean hold = false;
-    private byte[] wav = null;
     private String msg = "PLAY: A-L / W E T Y U O P";
     private int lastWheelTime = -1;
 
@@ -79,7 +77,7 @@ public final class SynthScreen extends FullScreen {
         g.drawText("SHITTOBERRY", 6, 3);
         g.setColor(DIM);
         g.drawText(Synth.PRESET_NAMES[preset], 84, 3);
-        String nn = Synth.noteName(lastNote) + (hold ? " HOLD" : "");
+        String nn = audio.name() + " " + Synth.noteName(lastNote) + (hold ? " HOLD" : "");
         g.setColor(FG);
         g.drawText(nn, w - 6 - small.getAdvance(nn), 3);
 
@@ -125,7 +123,7 @@ public final class SynthScreen extends FullScreen {
 
         g.setColor(DIM);
         g.drawText(msg, 6, h - 30);
-        g.drawText("C/V sel B/N val Z/X oct M preset R rnd P probe", 6, h - 15);
+        g.drawText("C/V sel B/N val Z/X oct M pre DEL out", 6, h - 15);
         if (topRow > 0) {
             g.drawText("^", w - 10, TOP);
         }
@@ -181,7 +179,6 @@ public final class SynthScreen extends FullScreen {
         app.invokeLater(new Runnable() {
             public void run() {
                 if (newWav != null) {
-                    wav = newWav;
                     System.arraycopy(newScope, 0, scope, 0, scope.length);
                 }
                 msg = newMsg;
@@ -268,27 +265,36 @@ public final class SynthScreen extends FullScreen {
 
         private void play(int n, int[] q, boolean l, int g) {
             try {
+                // the WAV is rendered only for the MMAPI output; MIDI/TONE play notes directly
+                boolean needWav = audio.needsWav();
                 long t0 = System.currentTimeMillis();
-                byte[] out = Synth.play(n, q, l);
+                byte[] out = needWav ? Synth.play(n, q, l) : null;
                 int renderMs = (int) (System.currentTimeMillis() - t0);
                 if (!current(g)) {
                     return; // a newer note or a stop arrived while rendering
                 }
-                int[] sc = new int[scope.length];
-                buildScope(out, sc);
+                int[] sc = null;
+                if (out != null) {
+                    sc = new int[scope.length];
+                    buildScope(out, sc);
+                }
                 long t1 = System.currentTimeMillis();
                 String err;
+                String name;
                 synchronized (audio) {
                     if (!current(g)) {
                         return;
                     }
-                    audio.play(out, l);
+                    audio.play(n, q, l, out);
                     err = audio.error();
+                    name = audio.name();
                 }
                 int startMs = (int) (System.currentTimeMillis() - t1);
-                String m = "render " + renderMs + "ms  start " + startMs + "ms  " + (out.length / 1024) + "KB w" + Synth.workSamples(q, l) / 1000 + "k";
+                String m = (out != null)
+                        ? name + " render " + renderMs + "ms start " + startMs + "ms " + (out.length / 1024) + "KB"
+                        : name + " start " + startMs + "ms";
                 if (err != null) {
-                    m = "AUDIO ERR " + err;
+                    m = name + " ERR " + err;
                 }
                 publish(out, sc, m);
             } catch (Throwable t) {
@@ -315,16 +321,10 @@ public final class SynthScreen extends FullScreen {
         return i == Synth.P_BITS || i == Synth.P_ENGINE || i == Synth.P_LFO_DEST || i == Synth.P_PLAY || i == Synth.P_SCALE;
     }
 
-    /** On-device probe: free RAM, MIDI support, and render time of every engine (note C4, 700 ms). */
-    private static String probe() {
+    /** On-device probe: free RAM, audio outputs, and render time of every engine (note C4). */
+    private String probe() {
         try {
-            String[] ct = Manager.getSupportedContentTypes(null);
-            boolean midi = false;
-            for (int i = 0; ct != null && i < ct.length; i++) {
-                if (ct[i].indexOf("midi") >= 0) {
-                    midi = true;
-                }
-            }
+            String outs = audio.info();
             int[] q = new int[Synth.NPARAMS];
             int worst = 0;
             int worstE = 0;
@@ -341,7 +341,7 @@ public final class SynthScreen extends FullScreen {
                 }
             }
             int tot = (int) (System.currentTimeMillis() - t0);
-            return "ram " + (Runtime.getRuntime().freeMemory() / 1024) + "K midi " + (midi ? "Y" : "N")
+            return "ram " + (Runtime.getRuntime().freeMemory() / 1024) + "K " + outs
                     + " all " + tot + "ms max " + Synth.ENGINE_NAMES[worstE] + " " + worst;
         } catch (Throwable t) {
             return "PROBE ERR " + t;
@@ -409,9 +409,14 @@ public final class SynthScreen extends FullScreen {
                 Synth.loadPreset(p, preset);
                 msg = Synth.PRESET_NAMES[preset];
                 break;
-            case 'p':
+            case '@': // ALT+P (P alone is a note)
                 worker.request(Worker.PROBE, 0, null, false);
                 msg = "probe...";
+                break;
+            case (char) 8: // DEL: next audio output (WAV / MIDI / TONE)
+                stopSound();
+                hold = false;
+                msg = "OUT " + audio.next();
                 break;
             case 'q':
                 stopSound();

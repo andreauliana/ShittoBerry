@@ -1,7 +1,7 @@
 # ShittoBerry v1
 
 Generatore di suoni lo-fi per BlackBerry 8700 series (8707, BBOS 4.1). Si suona con la QWERTY, l'uscita jack va in un campionatore.
-Compilato con JDE 4.1 su Windows XP. **Non ancora provato su un dispositivo reale** (vedi `docs/RICERCA-FATTIBILITA.md`).
+Compilato con JDE 4.1.0 su Windows XP. Installata sull'8707 (OS 4.1.0.377) il 15/12/2026: con JDE 4.2.1 non partiva (vedi `docs/RICERCA-FATTIBILITA.md`).
 
 ## Cartella
 
@@ -9,7 +9,9 @@ Compilato con JDE 4.1 su Windows XP. **Non ancora provato su un dispositivo real
 |---|---|
 | `src/sg/Synth.java` | Motore DSP a soli interi, restituisce un WAV completo. Gira anche su JVM desktop |
 | `src/sg/SynthScreen.java` | UI 320x240, tastiera, scope della forma d'onda |
-| `src/sg/AudioOut.java` | Riproduzione MMAPI (`audio/x-wav`) |
+| `src/sg/AudioOut.java` | Sceglie e cambia l'uscita audio (tasto DEL) |
+| `src/sg/MmapiSound.java` | Uscita WAV via MMAPI (`audio/x-wav`): suona il synth vero |
+| `src/sg/AlertSound.java`, `src/sg/Tones.java` | Uscite MIDI e TONE via API RIM `Alert` (senza MMAPI) |
 | `src/sg/ShittoBerry.java` | Entry point |
 | `ShittoBerry.rapc`, `build.bat`, `load.bat` | Build e caricamento su XP |
 | `test/` | Test desktop del motore (`run-tests.sh`) |
@@ -23,6 +25,22 @@ Compilato con JDE 4.1 su Windows XP. **Non ancora provato su un dispositivo real
 4. BlackBerry Desktop Software 4.x (per i driver USB e la connessione)
 
 Elenco completo: `docs/PREREQUISITI.md`. Ricerca: `docs/RICERCA-FATTIBILITA.md`.
+
+## JDE: usa la 4.1.0
+
+L'8707 ha OS **4.1.0.377** (Opzioni → Info). Un `.cod` compilato con un JDE più nuovo dell'OS non parte:
+con JDE 4.2.1 il telefono dà `Class 'javax.microedition.media.Player' not found`. `build.bat` e `load.bat` puntano a JDE 4.1.0.
+Se anche con 4.1.0 compare lo stesso errore, usa `build.bat lite` (niente MMAPI, solo MIDI e TONE).
+
+## Uscite audio
+
+| Nome | API | Suono |
+|---|---|---|
+| `WAV` | MMAPI `Player` | il synth vero (render WAV), predefinita se c'è MMAPI |
+| `MIDI` | `Alert.startMIDI` | sintetizzatore suonerie: accordi veri, timbro per engine (General MIDI), vibrato |
+| `TONE` | `Alert.startAudio` | una voce a onda quadra; engine e LFO diventano movimento di pitch (noise, zap, trillo, vibrato) |
+
+L'uscita attiva è scritta in alto a destra. Se la riga di stato mostra `WAV ERR ...`, premi `DEL` e prova MIDI.
 
 ## Build e carico (cmd su XP, dentro la cartella del progetto)
 
@@ -49,6 +67,8 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 | `Q` | Stop |
 | `R` | Preset casuale |
 | `I` | Reset parametri |
+| `DEL` | Cambia uscita audio: WAV → MIDI → TONE |
+| `ALT+P` | Probe: RAM, uscite audio, tempi di render |
 | `Esc` | Esci |
 
 Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato decisivo**: mandameli dopo la prima prova.
@@ -72,7 +92,7 @@ Servono `javac` 8+ e `python3` con `numpy`.
 
 - 13 motori (ORGAN, WTAB, BELL, DRONE, ZAP in più), LFO, PLAY (NOTE/CHORD/ARP) con 8 scale
 - 25 preset per categoria (drone, ambient, meditativi, arp, retro-futuro, installazioni): tasto **M** (Shift+M indietro)
-- HOLD in loop senza click; **P** = probe sul telefono (RAM, MIDI, tempo di render)
+- HOLD in loop senza click; **ALT+P** = probe sul telefono (RAM, MIDI, tempo di render)
 - Lista parametri scorrevole (C/V)
 - v1.1: parametro BITS (16/14/12/10/8 bit), i preset R* partono a 12 bit
 - Render e avvio del Player su un thread separato: la tastiera non si blocca più durante i suoni lunghi; se premi più note durante un render vince l'ultima, `Q` annulla anche il render in corso
