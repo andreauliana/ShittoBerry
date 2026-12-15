@@ -83,7 +83,7 @@ Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato dec
 3. **GEN** (`ALT+G`, il tasto `/`): va avanti da solo, nota dopo nota (o accordo dopo accordo), finché non premi `Q` o di nuovo `ALT+G`. Calcola il passo successivo mentre suona quello attuale.
 4. **Rotella**: gira = cambia il valore selezionato; click = SPACE da 5% (un filo d'aria) a 60% (ambient) e risuona.
 
-In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `M` preset, `SPACE` loop, `Q` stop), a destra a parte le funzioni con ALT (`ALT+G` gen, `ALT+1-9` memoria, `Q` poi `ALT+n` salva sopra, `ALT+P` probe). La vecchia pagina ALT+V non c'è più. Altri tasti: `ENTER` risuona, `R` suono casuale, `I` init, `DEL` uscita audio, `ESC` esce.
+In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `M` preset, `SPACE` loop, `Q` stop), a destra a parte le funzioni con ALT (`ALT+G` gen, `ALT+1-9` memoria, `Q` poi `ALT+n` salva sopra, click della rotella = SPACE ambient). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `ENTER` risuona, `R` suono casuale, `I` init, `DEL` uscita audio, `ESC` esce.
 
 | Gruppo | Parametri |
 |---|---|

@@ -97,7 +97,7 @@ public final class SynthScreen extends FullScreen {
         {"ALT+G", "gen"},
         {"ALT+1-9", "memory"},
         {"Q, ALT+n", "save over"},
-        {"ALT+P", "probe"}
+        {"WHEEL", "click: space"}
     };
     private static final int HELP_LH = 11; // line height of the bottom help
     private static final int HELP_KEY = 0xC8CDD3;   // greys for the help: keys light, labels darker
