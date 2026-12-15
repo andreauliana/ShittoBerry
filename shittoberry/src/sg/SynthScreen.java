@@ -16,8 +16,9 @@ public final class SynthScreen extends FullScreen {
     // high contrast: black background, white text, light grey hints (readable in daylight)
     private static final int BG = 0x000000;
     private static final int PANEL = 0x12161B;
-    private static final int SEL = 0x2A2438;      // selected row: a touch of violet, lighter than PANEL
-    private static final int WAVE_DIM = 0xA8E61D; // waveform peaks: lime green
+    private static final int SEL = 0x24300A;      // selected row: a dark lime band
+    private static final int LIME = 0xB6FF1A;     // hallucinated lime: selected row and waveform peaks
+    private static final int WAVE_DIM = LIME;
     private static final int TRACK = 0x3A4450;
     private static final int FG = 0xFFFFFF;
     private static final int DIM = 0xB4BCC6;
@@ -248,9 +249,9 @@ public final class SynthScreen extends FullScreen {
                 wrapY = y; // end of the list, start again: violet band drawn after the rows
             }
             if (on) {
-                g.setColor(SEL); // a little lighter, violet-tinted: the selected row stands out
+                g.setColor(SEL); // dark lime band: the selected row stands out
                 g.fillRect(0, y, w, ROW_H);
-                g.setColor(ACC);
+                g.setColor(LIME);
                 g.fillRect(0, y, 4, ROW_H);
                 g.setFont(keyFont); // name in bold
             }
@@ -261,7 +262,7 @@ public final class SynthScreen extends FullScreen {
             int bw = 130;
             g.setColor(TRACK);
             g.fillRect(bx, y + 5, bw, 5);
-            g.setColor(on ? ACC : DIM);
+            g.setColor(on ? LIME : DIM);
             int num = (i == PRESET_ROW) ? preset : p[i];
             int den = (i == PRESET_ROW) ? Math.max(1, presetCount() - 1) : Synth.PARAM_MAX[i];
             if (i == Synth.P_PLAY) {
