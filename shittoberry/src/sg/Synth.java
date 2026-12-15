@@ -866,11 +866,13 @@ public final class Synth {
         if (s == 0) {
             return x;
         }
-        final int dFb = 8000 + s * 120;    // delay feedback x/32768: 0.24 .. 0.61
-        final int dWet = s * 150;          // delay level: 5 -> 2%, 100 -> 46%
+        // the delay comes forward in the upper half: more level and more repeats above 50%
+        final int hi = s > 50 ? s - 50 : 0;
+        final int dFb = 8000 + s * 120 + hi * 70;  // delay feedback x/32768: 0.24 .. 0.61, 0.71 at 100
+        final int dWet = s * 150 + hi * 130;       // delay level: 5 -> 2%, 50 -> 23%, 95 -> 61%
         final int cFb = 24000 + s * 60;    // comb feedback: 0.74 .. 0.92 (room size)
-        final int rWet = s * 220;          // reverb level: 5 -> 3%, 100 -> 67%
-        final int dry = 32767 - s * 130;   // the dry sound steps back as the space grows (no clipping)
+        final int rWet = s * 220 - hi * 160; // reverb level: 5 -> 3%, 50 -> 34%, 100 -> 43% (the delay leads up there)
+        final int dry = 32767 - s * 130 - hi * 120; // the dry sound steps back as the space grows (no clipping)
         int n = x.length;
         int total = loop ? n : n + spaceTail(p, false);
         int[] dl = new int[ECHO_SAMPLES];
