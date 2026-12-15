@@ -110,6 +110,7 @@ public final class SynthScreen extends FullScreen {
 
     private int sel = 0;
     private int topRow = 0;
+    private int lastMove = 1;
     private int preset = 0;
     private int octave = 4;
     private int lastNote = 60;
@@ -228,16 +229,19 @@ public final class SynthScreen extends FullScreen {
         }
 
         int y = TOP;
-        if (sel < topRow) {
-            topRow = sel;
+        // the list goes round (C / V wrap): the window follows the selection in that circle
+        final int nRows = ORDER.length;
+        int wrapY = -1;
+        if ((sel - topRow + nRows) % nRows >= VISIBLE) {
+            topRow = lastMove > 0 ? (sel - VISIBLE + 1 + nRows) % nRows : sel;
         }
-        if (sel >= topRow + VISIBLE) {
-            topRow = sel - VISIBLE + 1;
-        }
-        for (int row = topRow; row < topRow + VISIBLE; row++) {
+        for (int j = 0; j < VISIBLE; j++) {
+            int row = (topRow + j) % nRows;
             int i = ORDER[row];
             boolean on = (row == sel);
-            if (row > 0 && groupOf(row) != groupOf(row - 1)) {
+            if (row == 0 && j > 0) {
+                wrapY = y; // end of the list, start again: violet band drawn after the rows
+            } else if (row > 0 && groupOf(row) != groupOf(row - 1)) {
                 g.setColor(TRACK);
                 g.drawLine(8, y, w - 8, y); // group separator
             }
@@ -279,9 +283,12 @@ public final class SynthScreen extends FullScreen {
             y += ROW_H;
         }
 
-        // end of the list: a marked 2 px line, violet when the last row is on screen
-        boolean atEnd = topRow + VISIBLE >= ORDER.length;
-        g.setColor(atEnd ? ACC : DIM);
+        if (wrapY >= 0) {
+            g.setColor(ACC);
+            g.fillRect(0, wrapY, w, 2);
+        }
+        // bottom of the list window: a marked 2 px line before the waveform
+        g.setColor(DIM);
         g.fillRect(0, y + 1, w, 2);
 
         int helpTop = h - Math.max(KEYS_LEFT.length, KEYS_RIGHT.length) * HELP_LH - 4;
@@ -333,14 +340,12 @@ public final class SynthScreen extends FullScreen {
         drawKeys(g, KEYS_LEFT, PAD, helpTop, HELP_KEY);
         drawKeys(g, KEYS_RIGHT, w / 2 + PAD, helpTop, ACC);
         g.setFont(small);
-        if (topRow > 0) {
-            g.drawText("^", w - 10, TOP);
-        }
-        if (!atEnd) {
-            g.drawText("v", w - 10, TOP + (VISIBLE - 1) * ROW_H);
-        } else {
-            g.setColor(ACC);
-            g.drawText("END", w - 6 - small.getAdvance("END"), TOP + (VISIBLE - 1) * ROW_H + 2);
+        // END on the last row of the list, wherever it is on screen
+        for (int j = 0; j < VISIBLE; j++) {
+            if ((topRow + j) % nRows == nRows - 1) {
+                g.setColor(ACC);
+                g.drawText("END", w - 6 - small.getAdvance("END"), TOP + j * ROW_H + 2);
+            }
         }
     }
 
@@ -1063,10 +1068,12 @@ public final class SynthScreen extends FullScreen {
                 break;
             case 'c':
                 sel = (sel + ORDER.length - 1) % ORDER.length;
+                lastMove = -1;
                 msg = hint();
                 break;
             case 'v':
                 sel = (sel + 1) % ORDER.length;
+                lastMove = 1;
                 msg = hint();
                 break;
             case 'b':
