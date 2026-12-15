@@ -90,15 +90,15 @@ public final class SynthScreen extends FullScreen {
         {"C  V", "list up / down"},
         {"B  N", "value - / +"},
         {"Z  X", "octave"},
-        {"ENTER", "next preset / MY"},
+        {"ENTER", "next preset / INT"},
         {"SPACE  Q", "arm / stop"}
     };
     // functions on ALT, kept apart in their own column and colour
     private static final String[][] KEYS_RIGHT = {
         {"ALT+G", "gen: auto idea"},
         {"ALT+L", "loop same"},
-        {"ALT+1-9", "SAVE MY n"},
-        {"Q, ALT+n", "LOAD MY n"},
+        {"ALT+1-9", "SAVE INT n"},
+        {"Q, ALT+n", "LOAD INT n"},
         {"M", "play again"},
         {"WHEEL", "click: space"}
     };
@@ -117,7 +117,7 @@ public final class SynthScreen extends FullScreen {
     private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
     private boolean diceLock = false;      // after a recall: keys transpose the stored roll
     private boolean loadNext = false;      // Q pressed: the next ALT+n loads
-    private int pendingSeed = 0;           // ARM walk of a loaded MY slot: the next SPACE replays it
+    private int pendingSeed = 0;           // ARM walk of a loaded INT slot: the next SPACE replays it
     private Memory mem;
     private volatile boolean busy = false; // a render is running: show the loader
     private final java.util.Timer ticker = new java.util.Timer();
@@ -798,10 +798,10 @@ public final class SynthScreen extends FullScreen {
 
     // ------------------------------------------------------------------ input
 
-    /** ALT+1..9: save the current sound into MY n (it then shows in the PRESET list). */
+    /** ALT+1..9: save the current sound into INT n (it then shows in the PRESET list). */
     /**
-     * ALT+1..9: SAVE the current sound into MY n (always, over what was there).
-     * Q then ALT+n: LOAD MY n and play it.
+     * ALT+1..9: SAVE the current sound into INT n (always, over what was there).
+     * Q then ALT+n: LOAD INT n and play it.
      */
     private void memory(int s, boolean load) {
         if (mem == null) {
@@ -809,13 +809,13 @@ public final class SynthScreen extends FullScreen {
             return;
         }
         if (load && !mem.full(s)) {
-            msg = "MY " + (s + 1) + " is empty: ALT+" + (s + 1) + " saves there";
+            msg = "INT " + (s + 1) + " is empty: ALT+" + (s + 1) + " saves there";
             return;
         }
         if (!load) {
             mem.put(s, p, lastNote, genOn ? genSeed : 0);
             preset = Synth.PRESET_MAX + 1 + mySlotsBefore(s);
-            msg = "SAVED MY " + (s + 1) + (genOn ? " (with ARM walk)" : "") + "  Q, ALT+" + (s + 1) + " loads it";
+            msg = "SAVED INT " + (s + 1) + (genOn ? " (with ARM walk)" : "") + "  Q, ALT+" + (s + 1) + " loads it";
             return;
         }
         boolean wasOn = genOn;
@@ -826,15 +826,15 @@ public final class SynthScreen extends FullScreen {
             pendingSeed = 0;
         }
         trigger();
-        msg = "LOADED MY " + (s + 1) + (genOn ? " ARM" : "") + "  keys play it";
+        msg = "LOADED INT " + (s + 1) + (genOn ? " ARM" : "") + "  keys play it";
     }
 
-    /** Presets, then the MY slots that hold a sound. */
+    /** Presets, then the INT slots that hold a sound. */
     private int presetCount() {
         return Synth.PRESET_MAX + 1 + mySlotsBefore(Memory.SLOTS);
     }
 
-    /** How many full MY slots come before slot s. */
+    /** How many full INT slots come before slot s. */
     private int mySlotsBefore(int s) {
         int c = 0;
         for (int k = 0; k < s && mem != null; k++) {
@@ -845,7 +845,7 @@ public final class SynthScreen extends FullScreen {
         return c;
     }
 
-    /** The MY slot of list entry idx, or -1 for a built-in preset. */
+    /** The INT slot of list entry idx, or -1 for a built-in preset. */
     private int slotOf(int idx) {
         int c = idx - Synth.PRESET_MAX - 1;
         for (int k = 0; k < Memory.SLOTS && mem != null && c >= 0; k++) {
@@ -861,7 +861,7 @@ public final class SynthScreen extends FullScreen {
 
     private String presetName(int idx) {
         int s = slotOf(idx);
-        return s < 0 ? Synth.PRESET_NAMES[Math.min(idx, Synth.PRESET_MAX)] : "MY " + (s + 1);
+        return s < 0 ? Synth.PRESET_NAMES[Math.min(idx, Synth.PRESET_MAX)] : "INT " + (s + 1);
     }
 
     // PLAY as one simple row; PROG rolls new chords on every key
@@ -945,7 +945,7 @@ public final class SynthScreen extends FullScreen {
         }
     }
 
-    /** Loads entry n of the list (built-in presets, then MY slots); the list goes round. */
+    /** Loads entry n of the list (built-in presets, then INT slots); the list goes round. */
     private void setPreset(int n) {
         int count = presetCount();
         preset = ((n % count) + count) % count;
@@ -961,13 +961,13 @@ public final class SynthScreen extends FullScreen {
         octave = Math.max(2, Math.min(7, lastNote / 12 - 1));
         diceLock = p[Synth.P_PLAY] == Synth.PLAY_PROG; // the saved chords stay: keys transpose them
         pendingSeed = mem.genSeed(s);
-        msg = "MY " + (s + 1) + ": play a key, M = " + Synth.noteName(lastNote)
+        msg = "INT " + (s + 1) + ": play a key, M = " + Synth.noteName(lastNote)
                 + (pendingSeed != 0 ? ", SPACE its ARM" : "");
     }
 
     private String hint() {
         int i = ORDER[sel];
-        return (i == PRESET_ROW) ? "PRESET: B / N; your MY 1-9 at the end" : HINT[i];
+        return (i == PRESET_ROW) ? "PRESET: B / N; your INT 1-9 at the end" : HINT[i];
     }
 
     private static boolean PARAM_FINE(int i) {
@@ -1089,7 +1089,7 @@ public final class SynthScreen extends FullScreen {
                 break;
             case ' ': // ARM: goes on by itself from the last note (the hidden GEN rules)
                 genOn = !genOn;
-                // a new walk, or the one saved in the MY slot just loaded
+                // a new walk, or the one saved in the INT slot just loaded
                 genSeed = pendingSeed != 0 ? pendingSeed : 1 + ((rnd.nextInt() >>> 1) % 999999);
                 pendingSeed = 0;
                 hold = false;
@@ -1106,8 +1106,8 @@ public final class SynthScreen extends FullScreen {
                 hold = false;
                 genOn = false;
                 diceLock = false;
-                loadNext = true; // Q then ALT+n loads MY n
-                msg = "STOP  (now ALT+1..9 loads MY n)";
+                loadNext = true; // Q then ALT+n loads INT n
+                msg = "STOP  (now ALT+1..9 loads INT n)";
                 break;
             case '/': // ALT+G: GEN looks at the sound and starts a generative idea for it (with ARM)
                 stopSound();
@@ -1132,7 +1132,7 @@ public final class SynthScreen extends FullScreen {
                     stopSound();
                 }
                 break;
-            case '\n': // ENTER, far from B / N: next preset (then your MY slots)
+            case '\n': // ENTER, far from B / N: next preset (then your INT slots)
                 setPreset(preset + 1);
                 break;
             case (char) 27:

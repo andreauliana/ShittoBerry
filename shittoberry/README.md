@@ -67,15 +67,15 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 | `B` / `N` | Valore -/+ (passo 5, ENGINE passo 1) |
 | Wheel (rotazione) | Valore ±1 |
 | Wheel (click) | SPACE a tre passi: 5% aria → 50% ambient → 95% estremo, e risuona |
-| `Invio` | Preset successivo (poi i tuoi MY 1-9) |
+| `Invio` | Preset successivo (poi i tuoi INT 1-9) |
 | `M` | Rigioca l'ultima nota |
 | `Spazio` | ARM: va avanti da solo dall'ultima nota |
 | `ALT+G` | GEN: guarda il suono attuale e avvia un'idea generativa adatta (con ARM) |
 | `ALT+L` | Loop dello stesso suono, per campionare toni lunghi |
 | `Q` | Stop |
 | `R` | Preset casuale |
-| `ALT+1..9` | SAVE in MY n (sovrascrive) |
-| `Q` poi `ALT+1..9` | LOAD di MY n |
+| `ALT+1..9` | SAVE in INT n (sovrascrive) |
+| `Q` poi `ALT+1..9` | LOAD di INT n |
 | `I` | Reset parametri |
 | `DEL` | Cambia uscita audio: WAV → MIDI → TONE |
 | `ALT+P` | Probe: RAM, uscite audio, tempi di render |
@@ -91,11 +91,11 @@ Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato dec
 4. **GEN** (`ALT+G`): guarda lo strumento che hai adesso e sceglie un'idea, poi la fa partire con ARM. Suoni lenti (attacco o release lunghi, SINE/SUPER) → più spesso PAD (accordi ricchi a 4-5 voci, coda lunga, più spazio); suoni corti (SQUARE/TRI, attacco rapido) → più spesso ARP; altrimenti CHORDS o MELODY (note singole). È un tiro di dadi pesato, quindi lo stesso suono può avere un'altra idea la volta dopo. Cambia PLAY, VOICES, LENGTH, RELEASE e SPACE, e li vedi nella lista. SPACE o Q fermano. Ogni passo suona come loop continuo finché il successivo non è pronto, quindi non ci sono silenzi anche se il calcolo è lento; i cambi cadono sui mezzi battiti a 85 BPM. Evita di tornare sulle ultime 3 note (meno del 2% di ritorni nei test).
 4. **Rotella**: gira = cambia il valore selezionato; click = SPACE a tre passi, 5% (aria) → 50% (ambient) → 95% (estremo), e risuona.
 
-In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` arm, `Q` stop), a destra le funzioni a parte (`ALT+G` gen, `ALT+L` loop dello stesso suono, `ALT+1-9` salva in MY 1-9, `M` risuona, click della rotella = SPACE). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `M` risuona, `R` suono casuale, `I` init, `DEL` uscita audio, `ESC` esce.
+In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` arm, `Q` stop), a destra le funzioni a parte (`ALT+G` gen, `ALT+L` loop dello stesso suono, `ALT+1-9` salva in INT 1-9, `M` risuona, click della rotella = SPACE). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `M` risuona, `R` suono casuale, `I` init, `DEL` uscita audio, `ESC` esce.
 
 | Gruppo | Parametri |
 |---|---|
-| SOUND | PRESET (preset + i tuoi MY 1-9), PLAY (`NOTE` `CHORD` `PROG` `ARP`), ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TONE (0 puro, 100 ricco/nasale) |
+| SOUND | PRESET (preset + i tuoi INT 1-9), PLAY (`NOTE` `CHORD` `PROG` `ARP`), ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TONE (0 puro, 100 ricco/nasale) |
 | SHAPE | ATTACK, LENGTH, RELEASE (coda lenta), CUTOFF |
 | HARMONY | SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5 note per accordo) |
 | FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), DRIVE, CRUSH, LFO RATE / DEPTH (movimento lento del filtro) |
@@ -121,11 +121,11 @@ Ogni suono va calcolato prima di partire (circa 63 ms ogni 1000 campioni-voce su
 
 - **Limiti per CPU e RAM**: un evento (accordo o progressione) non può costare più di 20 voci-secondo; se LENGTH × voci × accordi supera il limite, LENGTH si accorcia da solo (la riga LENGTH mostra la durata vera). Caso peggiore ~25 s di calcolo, WAV più grande ~260 KB; la cache lascia sempre almeno 1 MB di memoria libera.
 
-### I tuoi suoni: MY 1-9
+### I tuoi suoni: INT 1-9 (internal memory)
 
 Nove posti, salvati sul telefono (RecordStore MIDP, niente firma; `sign-test.bat` lo controlla con `P12_RecordStore`).
-- **SAVE**: `ALT+1..9` salva il suono attuale in MY n, sempre, sopra quello che c'era (la riga di stato scrive `SAVED MY n`). Salva tutti i parametri, la nota, il tiro di PROG e, se ARM è acceso, la passeggiata.
-- **LOAD**: `Q` e poi `ALT+1..9` carica MY n e lo suona subito; poi i tasti nota lo suonano in altre tonalità.
+- **SAVE**: `ALT+1..9` salva il suono attuale in INT n, sempre, sopra quello che c'era (la riga di stato scrive `SAVED INT n`). Salva tutti i parametri, la nota, il tiro di PROG e, se ARM è acceso, la passeggiata.
+- **LOAD**: `Q` e poi `ALT+1..9` carica INT n e lo suona subito; poi i tasti nota lo suonano in altre tonalità.
 - I posti pieni compaiono anche in fondo alla riga PRESET (`ENTER` o `B`/`N`). In PROG i tasti **trasportano** gli stessi accordi invece di tirarne di nuovi; `Q` libera.
 
 ### La nota root
