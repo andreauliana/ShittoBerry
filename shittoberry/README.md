@@ -79,7 +79,7 @@ Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato dec
 ## Come si usa (v1.4)
 
 1. **Anteprima**: scegli il preset dalla prima riga della lista (PRESET, con `B`/`N` o la rotella) o con `M`, premi un tasto nota. Compare la barra `RENDER n%`, poi senti l'accordo o la progressione nella tonalità del tasto (C = Do, G = Sol). `ENTER` lo risuona subito senza ricalcolo.
-2. **Dadi**: con PROG su `DICE` ogni tasto tira una progressione nuova di 4 accordi (la riga di stato la scrive, es. `DICE I-VI-IV-VII`); `ENTER` ripete la stessa.
+2. **Dadi**: con PLAY su `DICE` ogni tasto tira una progressione nuova di 4 accordi (la riga di stato la scrive, es. `DICE I-VI-IV-VII`); `ENTER` ripete la stessa.
 3. **GEN** (`ALT+G`, il tasto `/`): va avanti da solo, nota dopo nota (o accordo dopo accordo), finché non premi `Q` o di nuovo `ALT+G`. Calcola il passo successivo mentre suona quello attuale.
 4. **Rotella**: gira = cambia il valore selezionato; click = SPACE a tre passi, 5% (aria) → 50% (ambient) → 95% (estremo), e risuona.
 
@@ -100,6 +100,13 @@ BITS e LFO DEST non sono più nella lista (restano nei preset).
 - **Basso**: nessuno strumento di basso a parte. Gli accordi possono scendere sotto i 110 Hz (droni), solo le voci sotto i 60 Hz (zona kick) salgono di un'ottava. Nessun filtro aggiunto.
 - **Audio**: WAV mono 16 bit a 16 kHz, tutto sintetizzato dalla CPU (nessun campione salvato). BITS scende fino a 8 bit per la grana.
 - **CPU**: inviluppo ogni 8 campioni, niente divisioni per campione, note comuni tra accordi calcolate una volta; `test/CpuDemo` stima il render di ogni preset sull'8707 (2-7 s).
+
+### Tempi di risposta
+
+Ogni suono va calcolato prima di partire (circa 63 ms ogni 1000 campioni-voce sull'8707). Per questo:
+- **Cache per tasto**: un tasto già suonato con gli stessi parametri riparte subito (`ready (no wait)`).
+- **Precalcolo nei tempi morti**: dopo ogni tasto, mentre suona e mentre aspetti, il telefono calcola le 12 note vicine (prima le più vicine). Se premi un tasto mentre lavora, il precalcolo si ferma subito e il tuo tasto passa avanti. Massimo 1,5 MB di cache.
+- Stima del primo tasto con il suono INIT: NOTE ~0,7 s, CHORD 3 voci ~2 s, CHORD 5 voci ~3,5 s, DICE ~4-8 s (`test/CpuDemo`). DICE non si precalcola perché ogni tasto è un tiro nuovo.
 
 ### Memoria (ALT+1..9)
 

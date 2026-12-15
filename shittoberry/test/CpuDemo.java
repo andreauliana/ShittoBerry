@@ -27,6 +27,23 @@ public class CpuDemo {
             line.append("  sound ").append(Synth.totalSamples(p, false) * 10 / Synth.RATE / 10.0).append(" s");
             System.out.println(line);
         }
+        // first-key wait on the 8707 for each PLAY mode, INIT sound (later keys come from the cache)
+        String[] modes = {"NOTE", "CHORD 3 voices", "CHORD 5 voices", "DICE 4 chords", "ARP"};
+        for (int m = 0; m < modes.length; m++) {
+            Synth.loadPreset(p, 0);
+            if (m == 1 || m == 2) {
+                p[Synth.P_PLAY] = Synth.PLAY_CHORD;
+                p[Synth.P_VOICE] = (m == 2) ? 2 : 0;
+            } else if (m == 3) {
+                p[Synth.P_PLAY] = Synth.PLAY_PROG;
+                p[Synth.P_PROG] = Synth.PROG_DICE;
+            } else if (m == 4) {
+                p[Synth.P_PLAY] = Synth.PLAY_ARP;
+            }
+            int ms = voiced(p, false) / 1000 * MS_PER_K;
+            System.out.println("first key, INIT " + modes[m] + ": ~" + ms / 100 / 10.0 + " s (sound "
+                    + Synth.totalSamples(p, false) * 10 / Synth.RATE / 10.0 + " s)");
+        }
         System.out.println("cpu: " + (Synth.PRESET_MAX + 1) + " presets, too slow=" + bad);
         if (bad > 0) {
             System.exit(1);

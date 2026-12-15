@@ -147,7 +147,7 @@ public final class Synth {
     // ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP BITS PROG VOICE TUNE REL SPACE SEED
     // lengths are kept so that a chord renders in a few seconds on the 8707 (see test/CpuDemo)
     private static final int[][] PRESETS = {
-        {6, 60, 40, 15, 2, 60, 70, 0, 5, 0, 0, 0, 1, 0, 30, 0, 0, 0, 0, 30, 5, 0},       // INIT (super chord)
+        {6, 60, 40, 15, 2, 60, 70, 0, 5, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 30, 5, 0},       // INIT (super, one note)
         {6, 80, 55, 35, 50, 100, 35, 0, 5, 9, 40, 2, 1, 0, 30, 0, 0, 2, 0, 60, 40, 0},   // A FOG PAD
         {0, 70, 0, 35, 55, 100, 75, 0, 0, 10, 30, 4, 1, 1, 30, 0, 0, 0, 0, 60, 50, 0},   // A GLASS AIR (sine fold, dorian)
         {3, 20, 0, 40, 60, 100, 60, 0, 0, 5, 50, 2, 1, 2, 30, 0, 0, 0, 0, 70, 45, 0},    // A SLOW TIDE (tri, penta)
@@ -556,6 +556,9 @@ public final class Synth {
     }
 
     // ------------------------------------------------------------------ public render API
+
+    /** Set by the screen to stop a background (prefetch) render at once; checked every 2048 samples. */
+    public static volatile boolean abort;
 
     // render progress for the loader bar: samples synthesised so far / expected
     private static volatile int progDone;
@@ -1160,6 +1163,9 @@ public final class Synth {
         for (int i = 0; i < n; i++) {
             if ((i & 2047) == 0) {
                 progDone = done0 + i;
+                if (abort) {
+                    throw new IllegalStateException("abort"); // a key was pressed during a background render
+                }
             }
             // ---- envelope (constant in loop mode), computed every 8 samples (control rate)
             int r = rAcc >> 8;
