@@ -14,7 +14,7 @@ import java.util.Random;
  *   space by those proportions, so the carpet breathes without a regular pattern.
  * - Chords stay in equal temperament most of the time; sometimes just or prime intonation.
  * Rarely (about 1 in 12) the key moves by a fifth or a fourth. The walk never leaves
- * the pressed key +- 1 octave. Pure Java and integer only; also used by the desktop test.
+ * the pressed key +- 1 octave, and the key stays within a tritone (sqrt2) of it. Pure Java and integer only; also used by the desktop test.
  */
 public final class Gen {
 
@@ -132,7 +132,7 @@ public final class Gen {
         tune = (t == 0) ? 2 : (t <= 2 ? 1 : 0); // prime 1/8, just 1/4, equal the rest
         if (dice(12) == 0) {
             // modulation, but only to a close key: a fifth up or down
-            key = fold(dice(2) == 0 ? key * 3 / 2 : key * 2 / 3);
+            key = foldKey(dice(2) == 0 ? key * 3 / 2 : key * 2 / 3);
             f = fold(snap(f, p));
             move = move + " KEY";
         }
@@ -155,6 +155,17 @@ public final class Gen {
 
     private static int clamp(int v, int lo, int hi) {
         return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    /** Folds a key by octaves into home/sqrt2 .. home*sqrt2: chords stay around the key you pressed. */
+    private int foldKey(int x) {
+        while ((long) x * 10000 > (long) home * 14142) {
+            x /= 2;
+        }
+        while ((long) x * 10000 < (long) home * 7071) {
+            x *= 2;
+        }
+        return Synth.clampF(x);
     }
 
     /** Folds by octaves into home/2 .. home*2. */

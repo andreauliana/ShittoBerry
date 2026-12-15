@@ -49,18 +49,18 @@ public final class SynthScreen extends FullScreen {
     // ---- parameter list order, in four groups (sel is a position in ORDER)
     private static final int PRESET_ROW = -1; // first row of the list: the preset, chosen with B / N or the wheel
     private static final int[] ORDER = {
-        PRESET_ROW, Synth.P_PLAY, Synth.P_ENGINE, Synth.P_TIMBRE, Synth.P_COLOR,
-        Synth.P_ATTACK, Synth.P_DECAY, Synth.P_RELEASE, Synth.P_LENGTH, Synth.P_CUTOFF,
-        Synth.P_SCALE, Synth.P_PROG, Synth.P_VOICE, Synth.P_STEP,
+        PRESET_ROW, Synth.P_PLAY, Synth.P_ENGINE, Synth.P_TIMBRE,
+        Synth.P_ATTACK, Synth.P_LENGTH, Synth.P_RELEASE, Synth.P_CUTOFF,
+        Synth.P_SCALE, Synth.P_VOICE,
         Synth.P_SPACE, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH
     };
-    private static final int[] GROUP_START = {0, 5, 10, 14};
+    private static final int[] GROUP_START = {0, 4, 8, 10};
     private static final String[] GROUP_NAMES = {"SOUND", "SHAPE", "HARMONY", "FX"};
 
     /** One-line hint shown when a parameter is selected (indexed by Synth.P_*). */
     private static final String[] HINT = {
         "ENGINE: SINE TRI SQUARE SUPER",
-        "TIMBRE: fold / pulse width / sub",
+        "TONE: 0 = pure, 100 = rich / nasal",
         "COLOR: detune, FM ratio, brightness",
         "LENGTH: how long a note or chord lasts",
         "ATTACK: fade-in time",
@@ -71,14 +71,14 @@ public final class SynthScreen extends FullScreen {
         "LFO RATE: speed of the slow sweep",
         "LFO DEPTH: sweep amount (filter)",
         "LFO DEST: what wobbles",
-        "PLAY: NOTE CHORD DICE PROG ARP",
+        "PLAY: NOTE CHORD PROG ARP",
         "SCALE: notes the chords use",
         "STEP: arp speed",
         "BITS: output resolution",
-        "PROG: chords; the key you press = key",
-        "VOICE: 3, 4 or 5 notes (9TH, SOUL open)",
+        "PROG",
+        "VOICES: notes in a chord (3, 4, 5)",
         "TUNE",
-        "RELEASE: slow fade at the end (pads)",
+        "RELEASE: fade at the end (pads)",
         "SPACE: reverb + delay (wheel click)",
         "SEED",
         "DEG"
@@ -89,14 +89,14 @@ public final class SynthScreen extends FullScreen {
         {"C  V", "list up / down"},
         {"B  N", "value - / +"},
         {"Z  X", "octave"},
-        {"M", "preset"},
+        {"M", "preset / MY"},
         {"SPACE  Q", "loop / stop"}
     };
     // functions on ALT, kept apart in their own column and colour
     private static final String[][] KEYS_RIGHT = {
-        {"ALT+G", "gen"},
-        {"ALT+1-9", "memory"},
-        {"Q, ALT+n", "save over"},
+        {"ALT+G", "gen on / off"},
+        {"ALT+1-9", "save MY 1-9"},
+        {"ENTER", "play again"},
         {"WHEEL", "click: space"}
     };
     private static final int HELP_LH = 11; // line height of the bottom help
@@ -113,7 +113,7 @@ public final class SynthScreen extends FullScreen {
     private boolean genOn = false;
     private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
     private boolean diceLock = false;      // after a recall: keys transpose the stored roll
-    private boolean saveNext = false;      // Q then ALT+n: save over a full slot
+    private int pendingSeed = 0;           // GEN walk of a loaded MY slot: the next ALT+G replays it
     private Memory mem;
     private volatile boolean busy = false; // a render is running: show the loader
     private final java.util.Timer ticker = new java.util.Timer();
@@ -208,7 +208,7 @@ public final class SynthScreen extends FullScreen {
             g.fillRect(bx, y + 5, bw, 5);
             g.setColor(on ? ACC : DIM);
             int num = (i == PRESET_ROW) ? preset : p[i];
-            int den = (i == PRESET_ROW) ? Synth.PRESET_MAX : Synth.PARAM_MAX[i];
+            int den = (i == PRESET_ROW) ? Math.max(1, presetCount() - 1) : Synth.PARAM_MAX[i];
             if (i == Synth.P_PLAY) {
                 num = uiPlay(p);
                 den = UI_PLAY.length - 1;
@@ -224,7 +224,7 @@ public final class SynthScreen extends FullScreen {
             }
             g.fillRect(bx, y + 5, bw * num / den, 5);
             g.setColor(FG);
-            String val = (i == PRESET_ROW) ? Synth.PRESET_NAMES[preset]
+            String val = (i == PRESET_ROW) ? presetName(preset)
                     : (i == Synth.P_PLAY ? UI_PLAY[uiPlay(p)] : Synth.valueText(p, i));
             g.drawText(val, bx + bw + 8, y + 2);
             y += ROW_H;
@@ -499,7 +499,7 @@ public final class SynthScreen extends FullScreen {
 
         /** After a key: queue the 12 notes around it (nearest first) for the background. */
         private void queuePrefetch(int n, int[] q, boolean l) {
-            if (isDice(q) || !audio.needsWav()) {
+            if (isProg(q) || !audio.needsWav()) {
                 pfQueue = null; // every DICE key is a new roll: nothing to guess
                 return;
             }
@@ -609,7 +609,7 @@ public final class SynthScreen extends FullScreen {
                             renderF = walk.key();
                         }
                     }
-                    if (isDice(q)) {
+                    if (isProg(q)) {
                         q[Synth.P_SEED] = walk.roll(10000); // new roll each pass, from the walk's seed
                     }
                     byte[] out = null;
@@ -648,7 +648,7 @@ public final class SynthScreen extends FullScreen {
                     publish(out, sc, err != null ? "GEN ERR " + err
                             : "GEN " + count + " " + Synth.noteName(note)
                             + (count > 1 ? " " + Synth.roman(walk.degree(q)) : " I")
-                            + (isDice(q) ? " " + Synth.diceText(q) : ""));
+                            + (isProg(q) ? " " + Synth.progText(q) : ""));
                     f = walk.next(q);
                 }
             } catch (Throwable t) {
@@ -716,8 +716,8 @@ public final class SynthScreen extends FullScreen {
                 }
                 if (err != null) {
                     m = name + " ERR " + err;
-                } else if (isDice(q)) {
-                    m = "DICE " + Synth.diceText(q) + "  " + m;
+                } else if (isProg(q)) {
+                    m = Synth.progText(q) + "  " + m;
                 }
                 publish(out, sc, m);
                 if (needWav) {
@@ -731,31 +731,54 @@ public final class SynthScreen extends FullScreen {
 
     // ------------------------------------------------------------------ input
 
-    /** ALT+1..9: save the current sound into an empty slot (or any slot after Q), else play it. */
-    private void memory(int s, boolean over) {
+    /** ALT+1..9: save the current sound into MY n (it then shows in the PRESET list). */
+    private void memory(int s) {
         if (mem == null) {
             msg = "MEMORY not available";
             return;
         }
-        if (over || !mem.full(s)) {
-            mem.put(s, p, lastNote, genOn ? genSeed : 0);
-            msg = "MEM " + (s + 1) + " saved" + (genOn ? " (GEN walk)" : "") + "  used: " + mem.used();
-            return;
-        }
-        lastNote = mem.get(s, p);
-        octave = Math.max(2, Math.min(7, lastNote / 12 - 1));
-        diceLock = true; // the stored roll stays: other keys play it in another key
-        int gs = mem.genSeed(s);
-        genOn = gs != 0;
-        if (genOn) {
-            genSeed = gs;
-        }
-        trigger();
-        msg = "MEM " + (s + 1) + (genOn ? " GEN" : "") + "  keys transpose, Q frees";
+        mem.put(s, p, lastNote, genOn ? genSeed : 0);
+        preset = Synth.PRESET_MAX + 1 + mySlotsBefore(s);
+        msg = "saved MY " + (s + 1) + (genOn ? " (with GEN walk)" : "") + ": M or PRESET to load";
     }
 
-    // PLAY as one simple row: DICE is a progression rolled by the dice (PLAY PROG + PROG DICE)
-    private static final String[] UI_PLAY = {"NOTE", "CHORD", "DICE", "PROG", "ARP"};
+    /** Presets, then the MY slots that hold a sound. */
+    private int presetCount() {
+        return Synth.PRESET_MAX + 1 + mySlotsBefore(Memory.SLOTS);
+    }
+
+    /** How many full MY slots come before slot s. */
+    private int mySlotsBefore(int s) {
+        int c = 0;
+        for (int k = 0; k < s && mem != null; k++) {
+            if (mem.full(k)) {
+                c++;
+            }
+        }
+        return c;
+    }
+
+    /** The MY slot of list entry idx, or -1 for a built-in preset. */
+    private int slotOf(int idx) {
+        int c = idx - Synth.PRESET_MAX - 1;
+        for (int k = 0; k < Memory.SLOTS && mem != null && c >= 0; k++) {
+            if (mem.full(k)) {
+                if (c == 0) {
+                    return k;
+                }
+                c--;
+            }
+        }
+        return -1;
+    }
+
+    private String presetName(int idx) {
+        int s = slotOf(idx);
+        return s < 0 ? Synth.PRESET_NAMES[Math.min(idx, Synth.PRESET_MAX)] : "MY " + (s + 1);
+    }
+
+    // PLAY as one simple row; PROG rolls new chords on every key
+    private static final String[] UI_PLAY = {"NOTE", "CHORD", "PROG", "ARP"};
 
     private static int uiPlay(int[] q) {
         int m = q[Synth.P_PLAY];
@@ -766,33 +789,28 @@ public final class SynthScreen extends FullScreen {
             return 1;
         }
         if (m == Synth.PLAY_PROG) {
-            return isDice(q) ? 2 : 3;
+            return 2;
         }
-        return 4;
+        return 3;
     }
 
     private void setUiPlay(int v) {
-        v = v < 0 ? 0 : (v > 4 ? 4 : v);
+        int n = UI_PLAY.length;
+        v = ((v % n) + n) % n; // B / N go round: after ARP comes NOTE again
         if (v == 0) {
             p[Synth.P_PLAY] = Synth.PLAY_NOTE;
         } else if (v == 1) {
             p[Synth.P_PLAY] = Synth.PLAY_CHORD;
         } else if (v == 2) {
             p[Synth.P_PLAY] = Synth.PLAY_PROG;
-            p[Synth.P_PROG] = Synth.PROG_DICE;
-        } else if (v == 3) {
-            p[Synth.P_PLAY] = Synth.PLAY_PROG;
-            if (p[Synth.P_PROG] == Synth.PROG_DICE) {
-                p[Synth.P_PROG] = 0;
-            }
         } else if (p[Synth.P_PLAY] < Synth.PLAY_ARP) {
             p[Synth.P_PLAY] = Synth.PLAY_ARP;
         }
         diceLock = false;
     }
 
-    private static boolean isDice(int[] q) {
-        return q[Synth.P_PLAY] == Synth.PLAY_PROG && q[Synth.P_PROG] == Synth.PROG_DICE;
+    private static boolean isProg(int[] q) {
+        return q[Synth.P_PLAY] == Synth.PLAY_PROG;
     }
 
     private void change(int delta) {
@@ -814,11 +832,16 @@ public final class SynthScreen extends FullScreen {
                     at = k;
                 }
             }
-            at += delta > 0 ? 1 : -1;
-            p[i] = ch[at < 0 ? 0 : (at >= ch.length ? ch.length - 1 : at)];
+            at = (at + (delta > 0 ? 1 : -1) + ch.length) % ch.length; // goes round
+            p[i] = ch[at];
             return;
         }
         int max = Synth.PARAM_MAX[i];
+        if (i == Synth.P_SCALE || i == Synth.P_VOICE) {
+            // lists go round: after the last value comes the first again
+            p[i] = (p[i] + (delta > 0 ? 1 : -1) + max + 1) % (max + 1);
+            return;
+        }
         int v = p[i] + delta;
         if (v < 0) {
             v = 0;
@@ -827,27 +850,42 @@ public final class SynthScreen extends FullScreen {
             v = max;
         }
         p[i] = v;
+        if (i == Synth.P_TIMBRE) {
+            p[Synth.P_COLOR] = v; // one TONE knob: also the SUPER detune
+        }
         if (i == Synth.P_LFO_DEPTH && v > 0 && p[Synth.P_LFO_DEST] == 0) {
             p[Synth.P_LFO_DEST] = 2; // the sweep moves the filter
         }
     }
 
+    /** Loads entry n of the list (built-in presets, then MY slots); the list goes round. */
     private void setPreset(int n) {
-        int count = Synth.PRESET_MAX + 1;
+        int count = presetCount();
         preset = ((n % count) + count) % count;
         diceLock = false;
-        Synth.loadPreset(p, preset);
-        msg = Synth.PRESET_NAMES[preset];
+        pendingSeed = 0;
+        int s = slotOf(preset);
+        if (s < 0) {
+            Synth.loadPreset(p, preset);
+            msg = Synth.PRESET_NAMES[preset];
+            return;
+        }
+        lastNote = mem.get(s, p);
+        octave = Math.max(2, Math.min(7, lastNote / 12 - 1));
+        diceLock = p[Synth.P_PLAY] == Synth.PLAY_PROG; // the saved chords stay: keys transpose them
+        pendingSeed = mem.genSeed(s);
+        msg = "MY " + (s + 1) + ": play a key, ENTER = " + Synth.noteName(lastNote)
+                + (pendingSeed != 0 ? ", ALT+G its GEN" : "");
     }
 
     private String hint() {
         int i = ORDER[sel];
-        return (i == PRESET_ROW) ? "PRESET: B / N or wheel to change" : HINT[i];
+        return (i == PRESET_ROW) ? "PRESET: B / N; your MY 1-9 at the end" : HINT[i];
     }
 
     private static boolean PARAM_FINE(int i) {
         return i == PRESET_ROW || i == Synth.P_BITS || i == Synth.P_ENGINE || i == Synth.P_LFO_DEST || i == Synth.P_PLAY || i == Synth.P_SCALE
-                || i == Synth.P_PROG || i == Synth.P_VOICE || i == Synth.P_TUNE;
+                || i == Synth.P_VOICE || i == Synth.P_TUNE;
     }
 
     /** On-device probe: free RAM, audio outputs, and render time of every engine (note C4). */
@@ -890,10 +928,8 @@ public final class SynthScreen extends FullScreen {
     }
 
     protected boolean keyChar(char key, int st, int time) {
-        boolean armed = saveNext;
-        saveNext = false;
         if (key >= '1' && key <= '9') { // ALT + W E R S D F Z X C
-            memory(key - '1', armed);
+            memory(key - '1');
             invalidate();
             return true;
         }
@@ -901,8 +937,8 @@ public final class SynthScreen extends FullScreen {
         int off = noteOffset(c);
         if (off >= 0) {
             lastNote = 12 * (octave + 1) + off;
-            if (!diceLock && p[Synth.P_PLAY] == Synth.PLAY_PROG && p[Synth.P_PROG] == Synth.PROG_DICE) {
-                p[Synth.P_SEED] = (rnd.nextInt() >>> 1) % 10000; // every key = a new roll; ENTER replays it
+            if (!diceLock && p[Synth.P_PLAY] == Synth.PLAY_PROG) {
+                p[Synth.P_SEED] = (rnd.nextInt() >>> 1) % 10000; // every key = new chords; ENTER replays them
             }
             if (lastNote > Synth.MAX_NOTE) {
                 lastNote = Synth.MAX_NOTE;
@@ -961,7 +997,9 @@ public final class SynthScreen extends FullScreen {
                 break;
             case '/': // ALT+G
                 genOn = !genOn;
-                genSeed = 1 + ((rnd.nextInt() >>> 1) % 999999); // a new walk
+                // a new walk, or the one saved in the MY slot just loaded
+                genSeed = pendingSeed != 0 ? pendingSeed : 1 + ((rnd.nextInt() >>> 1) % 999999);
+                pendingSeed = 0;
                 hold = false;
                 if (genOn) {
                     trigger();
@@ -975,8 +1013,7 @@ public final class SynthScreen extends FullScreen {
                 hold = false;
                 genOn = false;
                 diceLock = false;
-                saveNext = true; // next ALT+n saves over that slot
-                msg = "STOP  (ALT+1..9 now saves)";
+                msg = "STOP";
                 break;
             case ' ':
                 if (genOn) {

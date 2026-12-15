@@ -76,23 +76,26 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 
 Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato decisivo**: mandameli dopo la prima prova.
 
-## Come si usa (v1.4)
+## Come si usa (v1.6)
 
 1. **Anteprima**: scegli il preset dalla prima riga della lista (PRESET, con `B`/`N` o la rotella) o con `M`, premi un tasto nota. Compare la barra `RENDER n%`, poi senti l'accordo o la progressione nella tonalità del tasto (C = Do, G = Sol). `ENTER` lo risuona subito senza ricalcolo.
-2. **Dadi**: con PLAY su `DICE` ogni tasto tira una progressione nuova di 4 accordi (la riga di stato la scrive, es. `DICE I-VI-IV-VII`); `ENTER` ripete la stessa.
+2. **PROG**: ogni tasto tira una progressione nuova di 2-4 accordi, mai una formula fissa; la riga di stato la scrive con i numeri romani (minuscolo = minore), es. `i7-VIadd9-iv7-VII7`. `ENTER` ripete la stessa.
 3. **GEN** (`ALT+G`, il tasto `/`): va avanti da solo, nota dopo nota (o accordo dopo accordo) con il modo scelto in PLAY, finché non premi `Q` o di nuovo `ALT+G`. Ogni passo suona come loop continuo finché il successivo non è pronto, quindi non ci sono silenzi anche se il calcolo è lento; i cambi cadono sui mezzi battiti a 85 BPM. Evita di tornare sulle ultime 3 note (meno del 2% di ritorni nei test).
 4. **Rotella**: gira = cambia il valore selezionato; click = SPACE a tre passi, 5% (aria) → 50% (ambient) → 95% (estremo), e risuona.
 
-In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `M` preset, `SPACE` loop, `Q` stop), a destra a parte le funzioni con ALT (`ALT+G` gen, `ALT+1-9` memoria, `Q` poi `ALT+n` salva sopra, click della rotella = SPACE ambient). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `ENTER` risuona, `R` suono casuale, `I` init, `DEL` uscita audio, `ESC` esce.
+In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `M` preset, `SPACE` loop, `Q` stop), a destra le funzioni a parte (`ALT+G` gen, `ALT+1-9` salva in MY 1-9, `ENTER` risuona, click della rotella = SPACE). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `ENTER` risuona, `R` suono casuale, `I` init, `DEL` uscita audio, `ESC` esce.
 
 | Gruppo | Parametri |
 |---|---|
-| SOUND | ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TIMBRE, COLOR |
-| SHAPE | ATTACK, DECAY, RELEASE (coda lenta), LENGTH, CUTOFF |
-| HARMONY | PLAY (`NOTE` `CHORD` `PROG` `ARP` `ARP RND`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), PROG (`I-VI` `I-IV` `I-VII-VI` `II-V-I` `DICE`), VOICE (`TRIAD` 3, `7TH` 4, `9TH` 5 strette, `SOUL` 5 aperte: 1-5-7-9-3), STEP |
+| SOUND | PRESET (preset + i tuoi MY 1-9), PLAY (`NOTE` `CHORD` `PROG` `ARP`), ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TONE (0 puro, 100 ricco/nasale) |
+| SHAPE | ATTACK, LENGTH, RELEASE (coda lenta), CUTOFF |
+| HARMONY | SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5 note per accordo) |
 | FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), DRIVE, CRUSH, LFO RATE / DEPTH (movimento lento del filtro) |
 
-BITS e LFO DEST non sono più nella lista (restano nei preset). 
+BITS, LFO DEST, DECAY, COLOR (ora legato a TONE) e STEP non sono più nella lista (restano nei preset). `B`/`N` girano in tondo sulle liste (PRESET, PLAY, ENGINE, SCALE, VOICES): dopo l'ultimo valore torna il primo. Sulle barre 0-100 si fermano agli estremi, per non saltare da 100 a 0.
+
+- **PROG generativa e modale**: parte sempre da I (il tasto premuto). Il basso degli accordi si muove ai dadi, con pesi primi: per quarte (13) e terze sotto (11) più spesso, quinte (7), gradi vicini (5), terze sopra (3). L'accordo tipico del modo esce di più (MINOR VI, DORIAN IV, LYDIAN II), niente accordi diminuiti, niente avanti-indietro, l'ultimo accordo non è I (il loop ci torna da solo). Ogni accordo dopo il primo prende un colore (sus2/sus4, add9, 6, 7sus4, 6/9) e una durata propria: la base allungata o accorciata per √2, φ, 1/√2, 1/φ, sempre in mezzi battiti a 85 BPM.
+- **ARP**: suona le note dell'accordo (3, 4 o 5 secondo VOICES) su e giù, a sedicesimi di 85 BPM, nello stesso registro di CHORD.
 
 - **Piccola orchestra**: ogni voce è stonata di pochi cent e parte qualche millisecondo dopo l'altra (strum di 0-23 ms), come mani sulla tastiera. Nelle progressioni ogni accordo finisce esattamente dove comincia il successivo, anche con RELEASE lungo: le voci non si accavallano.
 
@@ -106,20 +109,19 @@ BITS e LFO DEST non sono più nella lista (restano nei preset).
 Ogni suono va calcolato prima di partire (circa 63 ms ogni 1000 campioni-voce sull'8707). Per questo:
 - **Cache per tasto**: un tasto già suonato con gli stessi parametri riparte subito (`ready (no wait)`).
 - **Precalcolo nei tempi morti**: dopo ogni tasto, mentre suona e mentre aspetti, il telefono calcola le 12 note vicine (prima le più vicine). Se premi un tasto mentre lavora, il precalcolo si ferma subito e il tuo tasto passa avanti. Massimo 1,5 MB di cache.
-- Stima del primo tasto con il suono INIT: NOTE ~0,7 s, CHORD 3 voci ~2 s, CHORD 5 voci ~3,5 s, DICE ~4-8 s (`test/CpuDemo`). DICE non si precalcola perché ogni tasto è un tiro nuovo.
+- Stima del primo tasto con il suono INIT: NOTE ~0,7 s, CHORD 3 voci ~2 s, CHORD 5 voci ~3,5 s, PROG ~4-8 s (`test/CpuDemo`). PROG non si precalcola perché ogni tasto è un tiro nuovo.
 
 - **Limiti per CPU e RAM**: un evento (accordo o progressione) non può costare più di 20 voci-secondo; se LENGTH × voci × accordi supera il limite, LENGTH si accorcia da solo (la riga LENGTH mostra la durata vera). Caso peggiore ~25 s di calcolo, WAV più grande ~260 KB; la cache lascia sempre almeno 1 MB di memoria libera.
 
-### Memoria (ALT+1..9)
+### I tuoi suoni: MY 1-9
 
 Nove posti, salvati sul telefono (RecordStore MIDP, niente firma; `sign-test.bat` lo controlla con `P12_RecordStore`).
-- `ALT+1..9` su un posto **vuoto** salva il suono attuale: tutti i parametri, la nota, il tiro di DICE e, se GEN è acceso, il seme della passeggiata.
-- Su un posto **pieno** lo risuona. Poi i tasti nota **trasportano** quel tiro in un'altra tonalità invece di tirarne uno nuovo (anche GEN rifà la stessa passeggiata dalla nuova root). `Q` libera.
-- `Q` e poi `ALT+n`: salva sopra un posto pieno.
+- `ALT+1..9` salva il suono attuale in MY n (sovrascrive): tutti i parametri, la nota, il tiro di PROG e, se GEN è acceso, il seme della passeggiata.
+- I posti pieni compaiono in fondo alla riga PRESET (dopo i preset, `M` o `B`/`N`). Caricato un MY, premi un tasto nota per suonarlo, `ENTER` suona la nota salvata. In PROG i tasti **trasportano** gli stessi accordi in un'altra tonalità invece di tirarne di nuovi; `Q` libera. Se era salvato con GEN, `ALT+G` rifà la stessa passeggiata.
 
 ### La nota root
 
-Il tasto che premi è sempre la root (la tonica, grado I): `G` = tonalità di Sol nella scala scelta (es. Sol minore), `A` = La. `Z`/`X` cambiano solo l'ottava. In CHORD l'accordo è quello del grado I; in PROG e DICE il primo accordo è I e gli altri sono gradi della stessa scala (es. in La minore `I-VI` = Am → F). In GEN la passeggiata parte dalla root e resta entro un'ottava; la riga di stato mostra il grado di ogni passo (`GEN 5 F3 VI`), utile per studiare.
+Il tasto che premi è sempre la root (la tonica, grado I): `G` = tonalità di Sol nella scala scelta (es. Sol minore), `A` = La. `Z`/`X` cambiano solo l'ottava. In CHORD l'accordo è quello del grado I; in PROG il primo accordo è I e gli altri sono gradi della stessa scala (es. in La minore `i-VI` = Am → F). In GEN la passeggiata parte dalla root e resta entro un'ottava, e la tonalità degli accordi non si allontana più di un tritono (√2) dal tasto premuto, così non sale; la riga di stato mostra il grado di ogni passo (`GEN 5 F3 VI`), utile per studiare.
 
 ### La logica nascosta di GEN
 
