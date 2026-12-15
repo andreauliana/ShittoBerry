@@ -34,6 +34,7 @@ public final class Gen {
     private int tune;         // chord tuning for the current step
     private int deg;          // scale degree of f in the current key
     private String move = "start";
+    private final int[] recent = new int[3]; // last notes: the walk avoids going straight back
 
     public Gen(int keyF100, long seed) {
         rnd = new Random(seed);
@@ -109,10 +110,23 @@ public final class Gen {
 
     /** Rolls the dice and moves to the next note; returns its frequency x100 (always in scale). */
     public int next(int[] p) {
-        int k = pick(NOTE_W);
-        boolean down = dice(2) == 0;
-        int x = down ? (int) ((long) f * 10000 / NOTE_MOVE[k]) : (int) ((long) f * NOTE_MOVE[k] / 10000);
-        f = fold(snap(fold(x), p));
+        int prev = f;
+        int nf = f;
+        int k = 0;
+        boolean down = false;
+        for (int t = 0; t < 4; t++) { // up to 4 rolls to find a note not heard in the last 3 steps
+            k = pick(NOTE_W);
+            down = dice(2) == 0;
+            int x = down ? (int) ((long) prev * 10000 / NOTE_MOVE[k]) : (int) ((long) prev * NOTE_MOVE[k] / 10000);
+            nf = fold(snap(fold(x), p));
+            if (nf != recent[0] && nf != recent[1] && nf != recent[2] && nf != prev) {
+                break;
+            }
+        }
+        recent[2] = recent[1];
+        recent[1] = recent[0];
+        recent[0] = prev;
+        f = nf;
         move = (down ? "/ " : "x ") + NOTE_TEXT[k];
         int t = dice(8);
         tune = (t == 0) ? 2 : (t <= 2 ? 1 : 0); // prime 1/8, just 1/4, equal the rest

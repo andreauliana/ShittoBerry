@@ -74,6 +74,20 @@ public class GenDemo {
                 break;
             }
         }
+        // variety: in 1000 steps, how often does the walk come straight back (A B A)?
+        Gen gv = new Gen(Synth.freq100(57), 99);
+        int back = 0;
+        int a0 = gv.current();
+        int a1 = gv.next(p);
+        for (int i = 0; i < 1000; i++) {
+            int a2 = gv.next(p);
+            if (a2 == a0 || a2 == a1) {
+                back++;
+            }
+            a0 = a1;
+            a1 = a2;
+        }
+        System.out.println("GEN variety: " + back + " of 1000 steps repeat one of the last two notes");
         System.out.println("GEN steps " + steps + " bad " + bad);
         if (bad > 0) {
             System.exit(1);

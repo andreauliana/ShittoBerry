@@ -583,8 +583,9 @@ public final class SynthScreen extends FullScreen {
         }
 
         /**
-         * GEN loop: plays a note, rolls the dice for the next one, renders it while the current
-         * one sounds, and starts it when the current one ends. Runs until Q, GEN off or a new key.
+         * GEN loop: plays a step as a seamless loop, rolls the dice for the next one and renders it
+         * while the current one keeps sounding; switches on the half-beat grid once the next one is
+         * ready, so it runs like a live drone without gaps. Runs until Q, GEN off or a new key.
          * Reads the live parameters at every step, so the sound can be changed while it runs.
          */
         private void gen(int n, int g) {
@@ -614,7 +615,9 @@ public final class SynthScreen extends FullScreen {
                     if (audio.needsWav()) {
                         busy = endAt == 0; // loader only for the first note: later ones render while the previous plays
                         try {
-                            out = Synth.playF(renderF, q, false);
+                            // loop renders: each step keeps sounding (seamless loop) until the next one
+                            // is ready, so a slow render never leaves a silence
+                            out = Synth.playF(renderF, q, true);
                         } finally {
                             busy = false;
                         }
@@ -633,11 +636,13 @@ public final class SynthScreen extends FullScreen {
                         if (!current(g)) {
                             return;
                         }
-                        audio.play(Synth.noteOf(renderF), q, false, out);
+                        audio.play(Synth.noteOf(renderF), q, true, out);
                         err = audio.error();
                     }
-                    endAt = System.currentTimeMillis()
-                            + (long) Synth.totalSamples(q, false) * 1000 / Synth.RATE;
+                    // each step lasts a whole number of half beats at BPM (at least one pass of the loop)
+                    int ms = (int) ((long) Synth.totalSamples(q, true) * 1000 / Synth.RATE);
+                    int half = 30000 / Synth.BPM;
+                    endAt = System.currentTimeMillis() + ((ms + half - 1) / half) * half;
                     count++;
                     publish(out, sc, err != null ? "GEN ERR " + err
                             : "GEN " + count + " " + Synth.noteName(note)
