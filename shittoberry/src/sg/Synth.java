@@ -676,7 +676,7 @@ public final class Synth {
             case PLAY_PROG:
                 return chordVoices(p) * sum(progLens(p));
             default:
-                return 8 * arpNoteLen(p);
+                return chordVoices(p) * arpNoteLen(p); // each chord tone rendered once
         }
     }
 
@@ -884,8 +884,18 @@ public final class Synth {
         int step = RATE * stepMs(p) / 1000;
         int nl = arpNoteLen(p);
         int[] mix = new int[drySamples(p, loop)];
+        // the arp repeats the few chord tones: render each one once and reuse it
+        short[][] tone = new short[8][];
         for (int k = 0; k < 8; k++) {
-            add(mix, voice(f[k][0], p, nl, false), k * step, loop);
+            for (int j = 0; j < k && tone[k] == null; j++) {
+                if (f[j][0] == f[k][0]) {
+                    tone[k] = tone[j];
+                }
+            }
+            if (tone[k] == null) {
+                tone[k] = voice(f[k][0], p, nl, false);
+            }
+            add(mix, tone[k], k * step, loop);
         }
         short[] out = new short[mix.length];
         for (int i = 0; i < mix.length; i++) {

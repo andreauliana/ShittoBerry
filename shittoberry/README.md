@@ -95,7 +95,7 @@ In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` 
 BITS, LFO DEST, DECAY, COLOR (ora legato a TONE) e STEP non sono più nella lista (restano nei preset). `B`/`N` girano in tondo sulle liste (PRESET, PLAY, ENGINE, SCALE, VOICES): dopo l'ultimo valore torna il primo. Sulle barre 0-100 si fermano agli estremi, per non saltare da 100 a 0.
 
 - **PROG generativa e modale**: parte sempre da I (il tasto premuto). Il basso degli accordi si muove ai dadi, con pesi primi: per quarte (13) e terze sotto (11) più spesso, quinte (7), gradi vicini (5), terze sopra (3). L'accordo tipico del modo esce di più (MINOR VI, DORIAN IV, LYDIAN II), niente accordi diminuiti, niente avanti-indietro, l'ultimo accordo non è I (il loop ci torna da solo). Ogni accordo dopo il primo prende un colore (sus2/sus4, add9, 6, 7sus4, 6/9) e una durata propria: la base allungata o accorciata per √2, φ, 1/√2, 1/φ, sempre in mezzi battiti a 85 BPM.
-- **ARP**: suona le note dell'accordo (3, 4 o 5 secondo VOICES) su e giù, a sedicesimi di 85 BPM, nello stesso registro di CHORD.
+- **ARP**: suona le note dell'accordo (3, 4 o 5 secondo VOICES) su e giù, a sedicesimi di 85 BPM, nello stesso registro di CHORD. Ogni nota dell'accordo si calcola una volta sola: primo tasto ~1,5 s invece di ~4 s.
 
 - **Piccola orchestra**: ogni voce è stonata di pochi cent e parte qualche millisecondo dopo l'altra (strum di 0-23 ms), come mani sulla tastiera. Nelle progressioni ogni accordo finisce esattamente dove comincia il successivo, anche con RELEASE lungo: le voci non si accavallano.
 
