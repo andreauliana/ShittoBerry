@@ -76,7 +76,8 @@ public final class SynthScreen extends FullScreen {
         "TUNE",
         "RELEASE: slow fade at the end (pads)",
         "SPACE: reverb + delay (wheel click)",
-        "SEED"
+        "SEED",
+        "DEG"
     };
 
     private static final String[] HELP = {
@@ -428,8 +429,16 @@ public final class SynthScreen extends FullScreen {
                 while (current(g)) {
                     int[] q = new int[Synth.NPARAMS];
                     System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
+                    int renderF = f;
                     if (count > 0) {
                         q[Synth.P_TUNE] = walk.tune(); // hidden: the walk colours the chord
+                        walk.form(p, q);               // hidden: sqrt2 / sqrt3 / phi shape time and filter
+                        int mode = q[Synth.P_PLAY];
+                        if (mode == Synth.PLAY_CHORD || mode == Synth.PLAY_PROG) {
+                            // diatonic: the chord of that degree in the walk's key, not a copy on every note
+                            q[Synth.P_DEG] = 7 + walk.degree(q);
+                            renderF = walk.key();
+                        }
                     }
                     if (isDice(q)) {
                         q[Synth.P_SEED] = (int) ((System.currentTimeMillis() + count * 7919) % 10000); // new roll each pass
@@ -438,7 +447,7 @@ public final class SynthScreen extends FullScreen {
                     if (audio.needsWav()) {
                         busy = endAt == 0; // loader only for the first note: later ones render while the previous plays
                         try {
-                            out = Synth.playF(f, q, false);
+                            out = Synth.playF(renderF, q, false);
                         } finally {
                             busy = false;
                         }
@@ -457,7 +466,7 @@ public final class SynthScreen extends FullScreen {
                         if (!current(g)) {
                             return;
                         }
-                        audio.play(note, q, false, out);
+                        audio.play(Synth.noteOf(renderF), q, false, out);
                         err = audio.error();
                     }
                     endAt = System.currentTimeMillis()
@@ -465,6 +474,7 @@ public final class SynthScreen extends FullScreen {
                     count++;
                     publish(out, sc, err != null ? "GEN ERR " + err
                             : "GEN " + count + " " + Synth.noteName(note)
+                            + (count > 1 ? " " + Synth.roman(walk.degree(q)) : " I")
                             + (isDice(q) ? " " + Synth.diceText(q) : ""));
                     f = walk.next(q);
                 }

@@ -97,9 +97,16 @@ Tasti: `Z`/`X` ottava (da 2 a 7, in alto `OCT 4`), `C`/`V` su e giù nella lista
 - **Audio**: WAV mono 16 bit a 16 kHz, tutto sintetizzato dalla CPU (nessun campione salvato). BITS scende fino a 8 bit per la grana.
 - **CPU**: inviluppo ogni 8 campioni, niente divisioni per campione, note comuni tra accordi calcolate una volta; `test/CpuDemo` stima il render di ogni preset sull'8707 (2-7 s).
 
+### La nota root
+
+Il tasto che premi è sempre la root (la tonica, grado I): `G` = tonalità di Sol nella scala scelta (es. Sol minore), `A` = La. `Z`/`X` cambiano solo l'ottava. In CHORD l'accordo è quello del grado I; in PROG e DICE il primo accordo è I e gli altri sono gradi della stessa scala (es. in La minore `I-VI` = Am → F). In GEN la passeggiata parte dalla root e resta entro un'ottava; la riga di stato mostra il grado di ogni passo (`GEN 5 F3 VI`), utile per studiare.
+
 ### La logica nascosta di GEN
 
-Non compare sullo schermo. A ogni tiro GEN considera insieme quattro famiglie di rapporti: radici quadrate (√2, √3, Winchester), sezione aurea (φ, √φ), π (π/2, 4/π) e armonici primi (3/2, 5/4, 7/4, 11/8, 13/8), più i passi di scala. Ogni mossa pesa di più quanto più cade vicino a una nota della scala: le famiglie si incontrano dove sono d'accordo e la passeggiata si muove tra quei punti comuni. La famiglia scelta colora anche l'accordatura dell'accordo (rapporti √, φ, primi, puri o equabili). Con un 6 cambia tonalità; resta sempre entro un'ottava dal tasto.
+Non compare sullo schermo. Ogni famiglia ha un compito:
+- **Note: numeri primi.** La mossa successiva è un armonico naturale (3/2, 4/3, 5/4, 6/5, 8/5, 7/4, 11/8, 13/8), i rapporti più semplici escono più spesso (pesi anch'essi primi). Il risultato viene **agganciato alla nota più vicina della scala**, quindi è sempre in tonalità. In CHORD/PROG suona l'accordo diatonico di quel grado (in La minore: Am, C, Dm, Em, F, G), non lo stesso accordo spostato.
+- **Tempo e forma: √2 e √3** (Winchester), φ con peso minore. Allungano o accorciano la durata (sempre mezzi battiti interi a 85 BPM) e muovono filtro e SPACE intorno ai valori che hai scelto, così il tappeto respira senza essere regolare.
+- Accordatura: quasi sempre equabile, a volte naturale o sugli armonici primi (un colore leggero). Raramente (1 su 12) la tonalità si sposta di una quinta.
 
 ## Test desktop
 

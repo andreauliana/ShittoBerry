@@ -3,40 +3,36 @@ package sg;
 import java.util.Random;
 
 /**
- * GEN mode: a dice walk that picks the next note by itself.
+ * GEN mode: a dice walk that plays by itself, starting from the pressed key (the root).
  *
- * Every roll looks at moves from four families at once: square roots (sqrt2, sqrt3, the
- * proportions of Winchester), the golden section (phi, sqrt phi), pi (pi/2, 4/pi) and prime
- * harmonics (3/2, 5/4, 7/4, 11/8, 13/8...), plus plain steps along the scale. Each move is
- * weighted by how close it lands to a note of the scale, so the families meet where they agree
- * and the walk drifts through those common points. The move also colours the chord tuning.
- * None of this is named on screen. A six on the dice moves the key (a modulation).
- * Pure Java and integer only; also used by the desktop test.
+ * Hidden logic, never named on screen; each family has its own job so the result stays musical:
+ * - NOTES: prime harmonics (3/2, 4/3, 5/4, 6/5, 8/5, 7/4, 11/8, 13/8). The dice pick one,
+ *   simpler ratios more often (weights are primes too), and the result is SNAPPED to the
+ *   nearest note of the chosen scale, so it is always in key and usable for pop / R&B.
+ * - TIME AND FORM: sqrt2 and sqrt3 (Winchester), phi with a smaller weight. They stretch how
+ *   long each event lasts (always whole half beats at 85 BPM), and move the filter and the
+ *   space by those proportions, so the carpet breathes without a regular pattern.
+ * - Chords stay in equal temperament most of the time; sometimes just or prime intonation.
+ * Rarely (about 1 in 12) the key moves by a fifth or a fourth. The walk never leaves
+ * the pressed key +- 1 octave. Pure Java and integer only; also used by the desktop test.
  */
 public final class Gen {
 
-    // moves as ratios x10000, with the chord tuning each family suggests
-    private static final int[] MOVE = {
-        14142, 17321, 7071, 5774, 12247, 8165,          // square roots
-        16180, 6180, 12720, 7862,                       // golden section
-        15708, 6366, 12732, 7854,                       // pi
-        15000, 12500, 17500, 13750, 16250, 6667, 8000   // primes 3 5 7 11 13, and back down
-    };
-    private static final int[] FAMILY = {
-        0, 0, 0, 0, 0, 0,
-        1, 1, 1, 1,
-        1, 1, 1, 1,
-        2, 2, 2, 2, 2, 2, 2
-    };
-    // chord tuning per family: square roots -> ROOTS, golden / pi -> GOLDEN, primes -> PRIME
-    private static final int[] FAMILY_TUNE = {Synth.TUNE_ROOTS, Synth.TUNE_GOLDEN, 2};
-    private static final int STEP_WEIGHT = 12; // weight of each plain scale step (-3..+3)
+    // note moves (x10000) and their weights: the smaller the primes, the more likely
+    private static final int[] NOTE_MOVE = {15000, 13333, 12500, 12000, 16000, 17500, 13750, 16250};
+    private static final int[] NOTE_W = {13, 13, 11, 11, 7, 5, 3, 2};
+    private static final String[] NOTE_TEXT = {"3/2", "4/3", "5/4", "6/5", "8/5", "7/4", "11/8", "13/8"};
+
+    // time / form proportions x10000: 1, sqrt2, sqrt3, phi, and the inverses
+    private static final int[] FORM = {10000, 14142, 17321, 16180, 7071, 5774, 6180};
+    private static final int[] FORM_W = {6, 5, 4, 2, 3, 2, 1};
 
     private final Random rnd;
-    private final int home;   // the pressed key, frequency x100: the walk stays within home/2 .. home*2
-    private int key;          // current key (moves on a six)
+    private final int home;   // the pressed key, frequency x100
+    private int key;          // current key (moves rarely, by a fifth or fourth)
     private int f;            // current note, frequency x100
-    private int tune;         // chord tuning suggested by the last move
+    private int tune;         // chord tuning for the current step
+    private int deg;          // scale degree of f in the current key
     private String move = "start";
 
     public Gen(int keyF100, long seed) {
@@ -51,7 +47,12 @@ public final class Gen {
         return f;
     }
 
-    /** Chord tuning for the current note (hidden: chosen by the walk, not on screen). */
+    /** Key frequency x100 the walk is in now (starts as the pressed key). */
+    public int key() {
+        return key;
+    }
+
+    /** Chord tuning for the current note (hidden). */
     public int tune() {
         return tune;
     }
@@ -65,73 +66,76 @@ public final class Gen {
         return (rnd.nextInt() >>> 1) % n;
     }
 
-    /** Distance x10000 from frequency x to the nearest scale note of the current key. */
-    private int offScale(int x, int[] p) {
-        int best = Integer.MAX_VALUE;
-        for (int d = -8; d <= 15; d++) {
-            int fs = Synth.tuned(key, Synth.degreeSemi(p, d), 0);
-            int dd = (int) ((long) Math.abs(x - fs) * 10000 / fs);
-            if (dd < best) {
-                best = dd;
-            }
-        }
-        return best;
-    }
-
-    /** Rolls the dice and moves to the next note; returns its frequency x100. */
-    public int next(int[] p) {
-        int nm = MOVE.length;
-        int[] cand = new int[nm + 6];
-        int[] w = new int[nm + 6];
+    private int pick(int[] w) {
         int sum = 0;
-        for (int k = 0; k < nm; k++) {
-            cand[k] = fold((int) ((long) f * MOVE[k] / 10000));
-            int d = offScale(cand[k], p); // 58 = about 1 cent; 300 = half a semitone
-            w[k] = 1 + (d < 300 ? (300 - d) * (300 - d) / 3000 : 0);
+        for (int k = 0; k < w.length; k++) {
             sum += w[k];
         }
-        // plain scale steps from the nearest scale degree
-        int deg0 = nearestDegree(f, p);
-        for (int s = 0; s < 6; s++) {
-            int step = (s < 3) ? s - 3 : s - 2; // -3 -2 -1 1 2 3
-            cand[nm + s] = fold(Synth.tuned(key, Synth.degreeSemi(p, deg0 + step), 0));
-            w[nm + s] = STEP_WEIGHT;
-            sum += STEP_WEIGHT;
+        int r = dice(sum);
+        int k = 0;
+        while (r >= w[k]) {
+            r -= w[k];
+            k++;
         }
-        int roll = dice(sum);
-        int pick = 0;
-        while (roll >= w[pick]) {
-            roll -= w[pick];
-            pick++;
-        }
-        f = cand[pick];
-        if (pick < nm) {
-            int fam = FAMILY[pick];
-            tune = (dice(2) == 0) ? FAMILY_TUNE[fam] : (dice(2) == 0 ? 1 : 0); // half the time just / equal
-            move = "f" + fam + " " + MOVE[pick];
-        } else {
-            tune = dice(3) == 0 ? 1 : 0;
-            move = "step";
-        }
-        if (dice(6) == 5) {
-            key = fold(f); // modulate: the new note becomes the key
-            move = move + " KEY";
-        }
-        return f;
+        return k;
     }
 
-    private int nearestDegree(int x, int[] p) {
-        int best = 0;
+    /** Nearest note of the scale (equal temperament) to frequency x; sets deg. */
+    private int snap(int x, int[] p) {
+        int best = key;
         int bd = Integer.MAX_VALUE;
         for (int d = -8; d <= 15; d++) {
             int fs = Synth.tuned(key, Synth.degreeSemi(p, d), 0);
             int dd = Math.abs(x - fs);
             if (dd < bd) {
                 bd = dd;
-                best = d;
+                best = fs;
+                deg = d;
             }
         }
         return best;
+    }
+
+    /** Scale degree of the current note in the current key (0 = the root you pressed). */
+    public int degree(int[] p) {
+        int n = Synth.scaleSize(p);
+        return ((deg % n) + n) % n;
+    }
+
+    /** Rolls the dice and moves to the next note; returns its frequency x100 (always in scale). */
+    public int next(int[] p) {
+        int k = pick(NOTE_W);
+        boolean down = dice(2) == 0;
+        int x = down ? (int) ((long) f * 10000 / NOTE_MOVE[k]) : (int) ((long) f * NOTE_MOVE[k] / 10000);
+        f = fold(snap(fold(x), p));
+        move = (down ? "/ " : "x ") + NOTE_TEXT[k];
+        int t = dice(8);
+        tune = (t == 0) ? 2 : (t <= 2 ? 1 : 0); // prime 1/8, just 1/4, equal the rest
+        if (dice(12) == 0) {
+            // modulation, but only to a close key: a fifth up or down
+            key = fold(dice(2) == 0 ? key * 3 / 2 : key * 2 / 3);
+            f = fold(snap(f, p));
+            move = move + " KEY";
+        }
+        return f;
+    }
+
+    /**
+     * Shapes the sound of the next step by sqrt2 / sqrt3 / phi: LENGTH (snapped to half beats
+     * later by Synth), CUTOFF and SPACE move by those proportions around the values the user set.
+     */
+    public void form(int[] base, int[] q) {
+        int a = FORM[pick(FORM_W)];
+        q[Synth.P_LENGTH] = clamp((int) ((long) base[Synth.P_LENGTH] * a / 10000), 5, 100);
+        int c = FORM[pick(FORM_W)];
+        q[Synth.P_CUTOFF] = clamp((int) ((long) base[Synth.P_CUTOFF] * c / 10000), 15, 100);
+        int s = FORM[pick(FORM_W)];
+        q[Synth.P_SPACE] = clamp((int) ((long) base[Synth.P_SPACE] * s / 10000), base[Synth.P_SPACE] > 0 ? 3 : 0, 80);
+        move = move + " len x" + a + " cut x" + c;
+    }
+
+    private static int clamp(int v, int lo, int hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
     }
 
     /** Folds by octaves into home/2 .. home*2. */

@@ -61,7 +61,8 @@ public final class Synth {
     public static final int P_RELEASE = 19; // fade-out at the end: 0 = cut, 100 = last 60% of the note
     public static final int P_SPACE = 20;   // small reverb + dotted-1/8 delay in one knob (mono: no ping-pong)
     public static final int P_SEED = 21;    // hidden: which dice roll PROG DICE uses
-    public static final int NPARAMS = 22;
+    public static final int P_DEG = 22;     // hidden: chords start on scale degree P_DEG - 7 (GEN walks it)
+    public static final int NPARAMS = 23;
 
     /** Base tempo: PROG chords snap to half beats, ECHO is a dotted eighth, GEN keeps the grid. */
     public static final int BPM = 85;
@@ -71,10 +72,10 @@ public final class Synth {
     public static final String[] PARAM_NAMES = {
         "ENGINE", "TIMBRE", "COLOR", "LENGTH", "ATTACK", "DECAY", "CUTOFF", "CRUSH", "DRIVE",
         "LFO RATE", "LFO DEPTH", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS",
-        "PROG", "VOICE", "TUNE", "RELEASE", "SPACE", "SEED"
+        "PROG", "VOICE", "TUNE", "RELEASE", "SPACE", "SEED", "DEG"
     };
     public static final int[] PARAM_MAX = {
-        ENGINES - 1, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999
+        ENGINES - 1, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20
     };
 
     /** The engines offered on screen (the others stay for the probe): simple sources only. */
@@ -230,6 +231,9 @@ public final class Synth {
             // older rows: sustained sounds get a slow tail, short ones a quick one
             p[P_RELEASE] = (p[P_DECAY] >= 60) ? 40 : 15;
         }
+        if (n <= P_DEG) {
+            p[P_DEG] = 7; // chords on the root you press
+        }
         if (n <= P_SPACE) {
             p[P_SPACE] = 5; // always a little air
         }
@@ -267,6 +271,7 @@ public final class Synth {
         p[P_RELEASE] = rnd(r, 10, 80);
         p[P_SPACE] = rnd(r, 5, 60);
         p[P_SEED] = rnd(r, 0, 9999);
+        p[P_DEG] = 7;
     }
 
     public static int lengthMs(int[] p) {
@@ -348,7 +353,9 @@ public final class Synth {
 
     private static int semi(int scale, int degree) {
         int[] sc = SCALES[scale];
-        return sc[degree % sc.length] + 12 * (degree / sc.length);
+        int n = sc.length;
+        int oct = (degree >= 0) ? degree / n : -((n - 1 - degree) / n);
+        return sc[degree - oct * n] + 12 * oct;
     }
 
     private static int sine(int ph) {
@@ -479,6 +486,11 @@ public final class Synth {
             }
         }
         return d;
+    }
+
+    /** Roman numeral of a scale degree (0 = I). */
+    public static String roman(int d) {
+        return ROMAN[((d % 7) + 7) % 7];
     }
 
     /** The rolled progression in roman numerals, e.g. "I-VI-IV-VII". */
@@ -814,6 +826,14 @@ public final class Synth {
             return out;
         }
         int[] degs = (mode == PLAY_PROG) ? progOf(p) : new int[] {0};
+        int shift = p[P_DEG] - 7; // GEN: the chord on another degree of the same key (diatonic)
+        if (shift != 0) {
+            int[] t = new int[degs.length];
+            for (int c = 0; c < degs.length; c++) {
+                t[c] = degs[c] + shift;
+            }
+            degs = t;
+        }
         int[] voicing = VOICES[p[P_VOICE]];
         int[][] out = new int[degs.length][voicing.length];
         for (int c = 0; c < degs.length; c++) {
@@ -881,6 +901,10 @@ public final class Synth {
     }
 
     /** Semitones of scale degree d (any integer, octaves wrap). */
+    public static int scaleSize(int[] p) {
+        return SCALES[p[P_SCALE]].length;
+    }
+
     public static int degreeSemi(int[] p, int d) {
         int n = SCALES[p[P_SCALE]].length;
         int oct = (d >= 0) ? d / n : -((n - 1 - d) / n);
