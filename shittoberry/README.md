@@ -93,12 +93,13 @@ Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato dec
 
 In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` arm, `Q` stop), a destra le funzioni a parte (`ALT+G` gen, `ALT+L` loop dello stesso suono, `ALT+1-9` salva in INT 1-9, `M` risuona, click della rotella = SPACE). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `M` risuona, `R` suono casuale, `I` init, `DEL` uscita audio, `ESC` esce.
 
+La lista ha due parti: prima il **timbro**, poi il **motore** che compone dalla nota che premi.
+
 | Gruppo | Parametri |
 |---|---|
-| SOUND | PRESET (preset + i tuoi INT 1-9), PLAY (`NOTE` `CHORD` `PROG` `ARP`), ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TONE (0 puro, 100 ricco/nasale) |
-| SHAPE | ATTACK, LENGTH, RELEASE (coda lenta), CUTOFF |
-| HARMONY | SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5 note per accordo) |
-| FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), DRIVE, CRUSH, LFO RATE / DEPTH (movimento lento del filtro) |
+| SOUND | PRESET (solo timbro, + i tuoi INT 1-9), ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TONE (0 puro, 100 ricco/nasale), ATTACK, LENGTH, RELEASE, CUTOFF |
+| FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), DRIVE, CRUSH, LFO RATE / DEPTH |
+| COMPOSE (nomi in verde) | PLAY (`NOTE` `CHORD` `PROG` `ARP`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5) |
 
 **I preset sono solo timbro**: motore, tono, inviluppo, filtro, effetti (e il colore d'accordatura nascosto). Non toccano PLAY, SCALE, VOICES né gli accordi: scegli tu armonia e modo, il preset cambia solo il suono. 13 preset, lettera = carattere: A ambient, D drone, K keys, S strings, T morbido, X brillante, R retro, I industrial (INIT, A FOG PAD, A GLASS AIR, A SLOW TIDE, D CATHEDRAL, K SOUL SQUARE, S CINEMA, S WARM, T SOFT TRI, D NAVE, X STAR, R VHS PAD, I STATIC HUM). Gli INT 1-9 invece sono istantanee complete: ricaricano anche armonia e modo.
 

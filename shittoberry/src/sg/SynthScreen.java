@@ -51,13 +51,15 @@ public final class SynthScreen extends FullScreen {
     // ---- parameter list order, in four groups (sel is a position in ORDER)
     private static final int PRESET_ROW = -1; // first row of the list: the preset, chosen with B / N or the wheel
     private static final int[] ORDER = {
-        PRESET_ROW, Synth.P_PLAY, Synth.P_ENGINE, Synth.P_TIMBRE,
+        // SOUND + FX: the timbre (what a preset sets)
+        PRESET_ROW, Synth.P_ENGINE, Synth.P_TIMBRE,
         Synth.P_ATTACK, Synth.P_LENGTH, Synth.P_RELEASE, Synth.P_CUTOFF,
-        Synth.P_SCALE, Synth.P_VOICE,
-        Synth.P_SPACE, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH
+        Synth.P_SPACE, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH,
+        // COMPOSE: the engine behind it, from the note you press (presets never touch it)
+        Synth.P_PLAY, Synth.P_SCALE, Synth.P_VOICE
     };
-    private static final int[] GROUP_START = {0, 4, 8, 10};
-    private static final String[] GROUP_NAMES = {"SOUND", "SHAPE", "HARMONY", "FX"};
+    private static final int[] GROUP_START = {0, 7, 12};
+    private static final String[] GROUP_NAMES = {"SOUND", "FX", "COMPOSE"};
 
     /** One-line hint shown when a parameter is selected (indexed by Synth.P_*). */
     private static final String[] HINT = {
@@ -252,7 +254,8 @@ public final class SynthScreen extends FullScreen {
                 g.fillRect(0, y, 4, ROW_H);
                 g.setFont(keyFont); // name in bold
             }
-            g.setColor(on ? FG : DIM);
+            // COMPOSE rows (the generative engine) have their names in soft green, the timbre in grey
+            g.setColor(on ? FG : (groupOf(row) == GROUP_START.length - 1 ? ACC2 : DIM));
             g.drawText(i == PRESET_ROW ? "PRESET" : Synth.PARAM_NAMES[i], 8, y + 2);
             int bx = 78;
             int bw = 130;
