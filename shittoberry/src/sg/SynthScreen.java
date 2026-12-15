@@ -287,13 +287,10 @@ public final class SynthScreen extends FullScreen {
             g.setColor(ACC);
             g.fillRect(0, wrapY, w, 2);
         }
-        // bottom of the list window: a marked 2 px line before the waveform
-        g.setColor(DIM);
-        g.fillRect(0, y + 1, w, 2);
 
         int helpTop = h - Math.max(KEYS_LEFT.length, KEYS_RIGHT.length) * HELP_LH - 4;
         int msgY = helpTop - 18;
-        int sy = y + 5;
+        int sy = y + 4;
         int sh = msgY - 4 - sy;
         int mid = sy + sh / 2;
         g.setColor(PANEL);
