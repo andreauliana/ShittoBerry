@@ -148,70 +148,42 @@ public final class Synth {
     // ---- presets: ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP ----
     public static final String[] PRESET_NAMES = {
         "INIT",
-        "AMB FOG PAD",
-        "AMB CHOIR",
-        "AMB TAPE DRIFT",
-        "MED BOWL",
-        "MED BREATH",
-        "CINE STRINGS",
-        "CINE DARK",
-        "CINE CATHEDRL",
-        "DRONE NAVE",
-        "SOUL FM PIANO",
-        "SOUL ORGAN",
-        "SOUL WARM",
-        "JAZZ EP",
-        "JAZZ VIBES",
-        "POP BRIGHT",
-        "POP PLUCK",
-        "MODERN WIDE",
-        "RETRO DIGI VOX",
-        "RETRO PWM PAD",
-        "URB LOFI KEYS",
-        "URB VHS PAD",
-        "IND STATIC HUM",
-        "IND RUST",
-        "ARP GLASS",
-        "ARP DIGI BELL",
-        "ARP STAR",
-        "PROG SWEEP",
-        "GEN DRIFT",
-        "GEN HAZE"
+        "FOG PAD",
+        "CHOIR",
+        "TAPE DRIFT",
+        "STRINGS",
+        "DARK",
+        "CATHEDRAL",
+        "BOWL",
+        "FM PIANO",
+        "VIBES",
+        "PWM PAD",
+        "DIGI VOX",
+        "LOFI KEYS",
+        "RUST",
+        "PLUCK",
+        "GLASS ARP"
     };
     public static final int PRESET_MAX = PRESET_NAMES.length - 1;
     // ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP BITS PROG VOICE TUNE REL SPACE SEED
     // lengths are kept so that a chord renders in a few seconds on the 8707 (see test/CpuDemo)
     private static final int[][] PRESETS = {
         {6,60,40,15,2,60,70,0,5,0,0,0,0,0,30,0,0,0,0,30,5,0}, // INIT - super, one note
-        {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // AMB FOG PAD - ambient: soft super, slow filter drift
-        {9,95,30,35,60,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // AMB CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
-        {6,50,30,35,40,100,45,1,10,20,25,1,1,0,30,0,0,1,0,60,40,0}, // AMB TAPE DRIFT - ambient: detuned pad on a wobbly tape, 12 bit (70s/90s Scottish tape-pad feel)
-        {10,20,45,45,0,20,100,0,0,30,15,3,1,0,30,0,0,0,1,85,55,0}, // MED BOWL - meditative: inharmonic struck bowl, slow beating, just
-        {3,0,0,45,90,100,50,0,0,15,40,2,1,2,30,0,0,0,0,80,60,0}, // MED BREATH - meditative: tri that breathes in
-        {6,70,50,30,40,100,55,0,0,9,15,2,1,0,30,0,0,2,0,60,35,0}, // CINE STRINGS - cinematic: string section
-        {2,60,0,45,60,100,25,0,40,15,20,2,1,0,30,0,0,1,0,70,40,0}, // CINE DARK - cinematic: saw + sub, driven and dark (analog paraphonic feel)
-        {6,50,30,45,40,100,40,0,10,6,30,2,1,0,30,0,0,0,3,70,30,0}, // CINE CATHEDRL - cinematic: 1 : sqrt2 : sqrt3
-        {0,20,0,45,40,100,60,0,0,6,20,2,1,0,30,0,0,0,3,70,30,0}, // DRONE NAVE - drone: sine, 1 : sqrt2 : sqrt3
-        {5,40,15,25,0,35,75,0,0,0,0,0,1,1,30,0,0,2,0,40,20,0}, // SOUL FM PIANO - soul: FM piano, bright hit that darkens
-        {8,50,20,25,5,90,80,0,5,45,15,1,1,1,30,0,0,1,0,30,20,0}, // SOUL ORGAN - soul: drawbar organ, rotary wobble
-        {6,60,40,18,20,90,50,0,5,8,25,2,2,0,30,0,4,2,0,50,20,0}, // SOUL WARM - soul: warm super
-        {5,25,0,25,0,40,70,0,0,55,20,3,1,1,30,0,0,1,0,35,20,0}, // JAZZ EP - jazz: FM electric piano, tremolo
-        {10,15,30,25,0,30,90,0,0,55,25,3,1,1,30,0,0,1,1,45,25,0}, // JAZZ VIBES - jazz: vibraphone, tremolo, just
-        {6,70,35,20,10,80,85,0,10,0,0,0,1,0,30,0,0,1,0,35,25,0}, // POP BRIGHT - pop: open bright super
-        {7,60,40,15,0,40,80,0,0,0,0,0,3,0,30,0,0,0,0,30,30,0}, // POP PLUCK - pop: plucked string
-        {6,90,60,30,40,100,60,0,0,35,30,2,1,1,30,0,0,1,0,55,40,0}, // MODERN WIDE - modern: wide super, moving filter
-        {9,60,20,25,10,60,70,1,0,20,20,4,1,1,30,0,0,1,0,45,30,0}, // RETRO DIGI VOX - retro: 12-bit digital vowel wave (late-80s additive / PD synths)
-        {1,50,0,35,40,100,45,0,5,25,60,4,1,0,30,0,0,1,0,60,35,0}, // RETRO PWM PAD - retro: pulse width that sweeps (mid-80s analog poly)
-        {1,20,0,18,5,50,45,3,15,20,10,1,1,1,30,0,0,1,0,40,20,0}, // URB LOFI KEYS - urban: SB 11k keys, tape wow
-        {6,70,70,35,40,100,45,1,15,14,35,1,1,0,30,2,0,0,0,50,20,0}, // URB VHS PAD - urban / retro: 12 bit
-        {1,10,0,45,20,100,50,3,0,7,50,2,1,2,30,1,0,0,0,60,30,0}, // IND STATIC HUM - industrial: hum
-        {1,60,0,30,20,100,50,5,20,40,25,4,1,2,30,0,0,0,0,40,35,0}, // IND RUST - industrial: driven 4k grit
-        {0,70,0,10,0,0,100,0,0,35,50,4,3,1,30,0,0,0,0,20,40,0}, // ARP GLASS - arp: folded sine, the fold moves (phase-distortion feel)
-        {10,40,60,12,0,0,100,0,0,0,0,0,3,1,30,0,0,0,0,25,45,0}, // ARP DIGI BELL - arp: inharmonic digital bell
-        {3,30,0,40,0,30,90,0,0,0,0,0,3,2,30,0,0,0,2,40,40,0}, // ARP STAR - arp: tri, prime ratios
-        {6,60,45,40,30,100,45,0,10,10,50,2,1,0,30,0,0,1,0,60,35,0}, // PROG SWEEP - progressive: long filter sweep
-        {3,25,0,40,50,100,65,0,0,20,10,1,1,1,30,0,0,0,1,75,50,0}, // GEN DRIFT - generative: drifting tri, just
-        {9,75,40,40,50,100,50,2,0,18,30,1,1,0,30,1,0,1,0,75,50,0} // GEN HAZE - generative: soft vowel haze, SB 22k, warped
+        {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG PAD - ambient: soft super, slow filter drift
+        {9,95,30,35,60,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
+        {6,50,30,35,40,100,45,1,10,20,25,1,1,0,30,0,0,1,0,60,40,0}, // TAPE DRIFT - ambient: detuned pad on a wobbly tape, 12 bit (70s/90s Scottish tape-pad feel)
+        {6,70,50,30,40,100,55,0,0,9,15,2,1,0,30,0,0,2,0,60,35,0}, // STRINGS - cinematic: string section
+        {2,60,0,45,60,100,25,0,40,15,20,2,1,0,30,0,0,1,0,70,40,0}, // DARK - cinematic: saw + sub, driven and dark (analog paraphonic feel)
+        {6,50,30,45,40,100,40,0,10,6,30,2,1,0,30,0,0,0,3,70,30,0}, // CATHEDRAL - cinematic: 1 : sqrt2 : sqrt3
+        {10,20,45,45,0,20,100,0,0,30,15,3,1,0,30,0,0,0,1,85,55,0}, // BOWL - meditative: inharmonic struck bowl, slow beating, just
+        {5,40,15,25,0,35,75,0,0,0,0,0,1,1,30,0,0,2,0,40,20,0}, // FM PIANO - soul: FM piano, bright hit that darkens
+        {10,15,30,25,0,30,90,0,0,55,25,3,1,1,30,0,0,1,1,45,25,0}, // VIBES - jazz: vibraphone, tremolo, just
+        {1,50,0,35,40,100,45,0,5,25,60,4,1,0,30,0,0,1,0,60,35,0}, // PWM PAD - retro: pulse width that sweeps (mid-80s analog poly)
+        {9,60,20,25,10,60,70,1,0,20,20,4,1,1,30,0,0,1,0,45,30,0}, // DIGI VOX - retro: 12-bit digital vowel wave (late-80s additive / PD synths)
+        {1,20,0,18,5,50,45,3,15,20,10,1,1,1,30,0,0,1,0,40,20,0}, // LOFI KEYS - urban: SB 11k keys, tape wow
+        {1,60,0,30,20,100,50,5,20,40,25,4,1,2,30,0,0,0,0,40,35,0}, // RUST - industrial: driven 4k grit
+        {7,60,40,15,0,40,80,0,0,0,0,0,3,0,30,0,0,0,0,30,30,0}, // PLUCK - pop: plucked string
+        {0,70,0,10,0,0,100,0,0,35,50,4,3,1,30,0,0,0,0,20,40,0} // GLASS ARP - arp: folded sine, the fold moves (phase-distortion feel)
     };
 
     public static final int MIN_NOTE = 12;
@@ -301,7 +273,7 @@ public final class Synth {
         }
         if (n <= P_BITS) {
             // retro-futuro presets get the 12-bit sampler grit, everything else stays 16-bit
-            p[P_BITS] = PRESET_NAMES[idx].startsWith("URB VHS") ? 2 : 0;
+            p[P_BITS] = PRESET_NAMES[idx].startsWith("VHS") ? 2 : 0;
         }
     }
 
