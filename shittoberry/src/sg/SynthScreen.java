@@ -28,7 +28,7 @@ public final class SynthScreen extends FullScreen {
     private static final String BLACK = "wetyuop";
     private static final int[] BLACK_OFF = {1, 3, 6, 8, 10, 13, 15};
 
-    private static final int ROW_H = 15;
+    private static final int ROW_H = 14;
     private static final int TOP = 20;
 
     private final int[] p = Synth.defaults();
@@ -40,8 +40,10 @@ public final class SynthScreen extends FullScreen {
     private int h = 240;
     private final int[] scope;
     private Font small;
+    private Font keyFont;
+    private Font labelFont;
 
-    private static final int VISIBLE = 8;
+    private static final int VISIBLE = 7;
 
     // ---- parameter list order, in four groups (sel is a position in ORDER)
     private static final int[] ORDER = {
@@ -80,22 +82,22 @@ public final class SynthScreen extends FullScreen {
         "DEG"
     };
 
-    private static final String[] HELP = {
-        "SHITTOBERRY - KEYS",
-        "A S D F G H J K L / W E T Y U O P notes",
-        "Z X octave  C^ Vv list  B- N+ value",
-        "ENTER replay   SPACE hold (loop)",
-        "M preset (Shift+M back) R random I init",
-        "Q stop  DEL output  ALT+P probe  ESC exit",
-        "PROG: key = tonality, DICE: new roll",
-        "WHEEL: value   click: SPACE ambient",
-        "ALT+G (/)  GEN: plays by itself",
-        "ALT+1..9 memory: empty = save,",
-        "  full = play, then keys transpose it",
-        "Q then ALT+n: save over",
-        "any key: close"
+    // bottom help, always visible: main keys on the left, extra functions on the right
+    private static final String[][] KEYS_LEFT = {
+        {"C  V", "list up / down"},
+        {"B  N", "value - / +"},
+        {"Z  X", "octave"},
+        {"M", "preset"},
+        {"SPACE  Q", "loop / stop"}
     };
-    private boolean help = false;
+    // functions on ALT, kept apart in their own column and colour
+    private static final String[][] KEYS_RIGHT = {
+        {"ALT+G", "gen"},
+        {"ALT+1-9", "memory"},
+        {"Q, ALT+n", "save over"},
+        {"ALT+P", "probe"}
+    };
+    private static final int HELP_LH = 13; // line height of the bottom help
 
     private int sel = 0;
     private int topRow = 0;
@@ -110,7 +112,7 @@ public final class SynthScreen extends FullScreen {
     private Memory mem;
     private volatile boolean busy = false; // a render is running: show the loader
     private final java.util.Timer ticker = new java.util.Timer();
-    private String msg = "PLAY: A-L / W E T Y U O P   ALT+V help";
+    private String msg = "PLAY: keys A-L, sharps W E T Y U O P";
     private int lastWheelTime = -1;
 
     private final Worker worker = new Worker();
@@ -123,6 +125,13 @@ public final class SynthScreen extends FullScreen {
             small = Font.getDefault().derive(Font.PLAIN, 11);
         } catch (Throwable t) {
             small = Font.getDefault();
+        }
+        try {
+            keyFont = Font.getDefault().derive(Font.BOLD, 12);
+            labelFont = Font.getDefault().derive(Font.PLAIN, 12);
+        } catch (Throwable t) {
+            keyFont = small;
+            labelFont = small;
         }
         try {
             mem = new Memory();
@@ -158,7 +167,7 @@ public final class SynthScreen extends FullScreen {
         g.setColor(ACC);
         g.drawText("SHITTOBERRY", 6, 3);
         g.setColor(DIM);
-        g.drawText(Synth.PRESET_NAMES[preset], 84, 3);
+        g.drawText(Synth.PRESET_NAMES[preset], 6 + small.getAdvance("SHITTOBERRY") + 8, 3);
         String nn = (genOn ? "GEN " : "") + audio.name() + " OCT " + octave + " " + Synth.noteName(lastNote)
                 + (hold ? " HOLD" : "");
         g.setColor(FG);
@@ -191,14 +200,27 @@ public final class SynthScreen extends FullScreen {
             g.setColor(TRACK);
             g.fillRect(bx, y + 5, bw, 5);
             g.setColor(on ? ACC : DIM);
-            g.fillRect(bx, y + 5, bw * p[i] / Synth.PARAM_MAX[i], 5);
+            int num = p[i];
+            int den = Synth.PARAM_MAX[i];
+            if (i == Synth.P_ENGINE) { // the bar walks the four sources, not all engines
+                den = Synth.ENGINE_CHOICES.length - 1;
+                num = 0;
+                for (int k = 0; k < Synth.ENGINE_CHOICES.length; k++) {
+                    if (Synth.ENGINE_CHOICES[k] == p[i]) {
+                        num = k;
+                    }
+                }
+            }
+            g.fillRect(bx, y + 5, bw * num / den, 5);
             g.setColor(FG);
             g.drawText(Synth.valueText(p, i), bx + bw + 8, y + 2);
             y += ROW_H;
         }
 
+        int helpTop = h - KEYS_LEFT.length * HELP_LH - 3;
+        int msgY = helpTop - 15;
         int sy = y + 3;
-        int sh = h - 32 - sy;
+        int sh = msgY - 2 - sy;
         int mid = sy + sh / 2;
         g.setColor(PANEL);
         g.fillRect(0, sy, w, sh);
@@ -222,27 +244,43 @@ public final class SynthScreen extends FullScreen {
             g.drawText("RENDER " + pc + "%", 20, mid - 12 - 1);
         }
 
-        g.setColor(DIM);
-        g.drawText(msg, 6, h - 30);
-        g.drawText("C^ Vv list  B- N+ value  ALT+V help", 6, h - 15);
         g.setColor(ACC2);
         String gn = GROUP_NAMES[groupOf(sel)];
-        g.drawText(gn, w - 6 - small.getAdvance(gn), h - 15);
-        if (help) {
-            g.setColor(BG);
-            g.fillRect(4, 4, w - 8, h - 8);
-            g.setColor(ACC);
-            g.drawRect(4, 4, w - 8, h - 8);
-            for (int k = 0; k < HELP.length; k++) {
-                g.setColor(k == 0 ? ACC : (k >= 6 ? ACC2 : FG));
-                g.drawText(HELP[k], 12, 8 + k * 16);
-            }
-        }
+        int gw = small.getAdvance(gn);
+        g.drawText(gn, w - 6 - gw, msgY);
+        g.setColor(FG);
+        g.drawText(msg, 6, msgY, 0, w - 18 - gw); // clipped before the group name
+
+        // bottom help: two columns, keys bold in orange, what they do in white
+        g.setColor(TRACK);
+        g.drawLine(0, helpTop - 2, w, helpTop - 2);
+        drawKeys(g, KEYS_LEFT, 6, helpTop, ACC);
+        g.setColor(TRACK);
+        g.drawLine(w / 2 - 2, helpTop, w / 2 - 2, h - 2);
+        drawKeys(g, KEYS_RIGHT, w / 2 + 4, helpTop, ACC2);
+        g.setFont(small);
         if (topRow > 0) {
             g.drawText("^", w - 10, TOP);
         }
         if (topRow + VISIBLE < ORDER.length) {
             g.drawText("v", w - 10, TOP + (VISIBLE - 1) * ROW_H);
+        }
+    }
+
+    private void drawKeys(Graphics g, String[][] keys, int x, int y, int keyColor) {
+        int kw = 0;
+        g.setFont(keyFont);
+        for (int k = 0; k < keys.length; k++) {
+            kw = Math.max(kw, keyFont.getAdvance(keys[k][0]));
+        }
+        for (int k = 0; k < keys.length; k++) {
+            int ly = y + k * HELP_LH;
+            g.setFont(keyFont);
+            g.setColor(keyColor);
+            g.drawText(keys[k][0], x, ly);
+            g.setFont(labelFont);
+            g.setColor(FG);
+            g.drawText(keys[k][1], x + kw + 6, ly);
         }
     }
 
@@ -662,16 +700,6 @@ public final class SynthScreen extends FullScreen {
     }
 
     protected boolean keyChar(char key, int st, int time) {
-        if (help) {
-            help = false; // any key closes the help page
-            invalidate();
-            return true;
-        }
-        if (key == '?') { // ALT+V
-            help = true;
-            invalidate();
-            return true;
-        }
         boolean armed = saveNext;
         saveNext = false;
         if (key >= '1' && key <= '9') { // ALT + W E R S D F Z X C

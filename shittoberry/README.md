@@ -64,14 +64,14 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 | `C` / `V` | Parametro precedente/successivo |
 | `B` / `N` | Valore -/+ (passo 5, ENGINE passo 1) |
 | Wheel (rotazione) | Valore ±1 |
-| Wheel (click), `Invio` | Rigioca l'ultima nota |
+| Wheel (click) | SPACE 5% ↔ 60% (ambient) e risuona |
+| `Invio` | Rigioca l'ultima nota |
 | `Spazio` | HOLD: suono in loop, per campionare toni lunghi |
 | `Q` | Stop |
 | `R` | Preset casuale |
 | `I` | Reset parametri |
 | `DEL` | Cambia uscita audio: WAV → MIDI → TONE |
 | `ALT+P` | Probe: RAM, uscite audio, tempi di render |
-| `ALT+V` (`?`) | Pagina d'aiuto con tutti i tasti (un tasto qualsiasi la chiude) |
 | `Esc` | Esci |
 
 Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato decisivo**: mandameli dopo la prima prova.
@@ -83,7 +83,7 @@ Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato dec
 3. **GEN** (`ALT+G`, il tasto `/`): va avanti da solo, nota dopo nota (o accordo dopo accordo), finché non premi `Q` o di nuovo `ALT+G`. Calcola il passo successivo mentre suona quello attuale.
 4. **Rotella**: gira = cambia il valore selezionato; click = SPACE da 5% (un filo d'aria) a 60% (ambient) e risuona.
 
-Tasti: `Z`/`X` ottava (da 2 a 7, in alto `OCT 4`), `C`/`V` su e giù nella lista, `B`/`N` valore, `SPACE` HOLD in loop, `ALT+V` aiuto.
+In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `M` preset, `SPACE` loop, `Q` stop), a destra a parte le funzioni con ALT (`ALT+G` gen, `ALT+1-9` memoria, `Q` poi `ALT+n` salva sopra, `ALT+P` probe). La vecchia pagina ALT+V non c'è più. Altri tasti: `ENTER` risuona, `R` suono casuale, `I` init, `DEL` uscita audio, `ESC` esce.
 
 | Gruppo | Parametri |
 |---|---|
@@ -92,7 +92,7 @@ Tasti: `Z`/`X` ottava (da 2 a 7, in alto `OCT 4`), `C`/`V` su e giù nella lista
 | HARMONY | PLAY (`NOTE` `CHORD` `PROG` `ARP` `ARP RND`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), PROG (`I-VI` `I-IV` `I-VII-VI` `II-V-I` `DICE`), VOICE (`TRIAD` 3, `7TH` 4, `9TH` 5 strette, `SOUL` 5 aperte: 1-5-7-9-3), STEP |
 | FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), DRIVE, CRUSH, LFO RATE / DEPTH (movimento lento del filtro) |
 
-BITS e LFO DEST non sono più nella lista (restano nei preset). Riga d'aiuto in basso: `C^ Vv list  B- N+ value`.
+BITS e LFO DEST non sono più nella lista (restano nei preset). 
 
 - **Piccola orchestra**: ogni voce è stonata di pochi cent e parte qualche millisecondo dopo l'altra (strum di 0-23 ms), come mani sulla tastiera. Nelle progressioni ogni accordo finisce esattamente dove comincia il successivo, anche con RELEASE lungo: le voci non si accavallano.
 
