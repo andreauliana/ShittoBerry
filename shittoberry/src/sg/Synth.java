@@ -151,17 +151,13 @@ public final class Synth {
         "FOG PAD",
         "CHOIR",
         "TAPE DRIFT",
-        "STRINGS",
         "DARK",
         "CATHEDRAL",
         "BOWL",
         "FM PIANO",
-        "VIBES",
         "PWM PAD",
-        "DIGI VOX",
         "LOFI KEYS",
         "RUST",
-        "PLUCK",
         "GLASS ARP"
     };
     public static final int PRESET_MAX = PRESET_NAMES.length - 1;
@@ -172,17 +168,13 @@ public final class Synth {
         {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG PAD - ambient: soft super, slow filter drift
         {9,95,30,35,60,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
         {6,50,30,35,40,100,45,1,10,20,25,1,1,0,30,0,0,1,0,60,40,0}, // TAPE DRIFT - ambient: detuned pad on a wobbly tape, 12 bit (70s/90s Scottish tape-pad feel)
-        {6,70,50,30,40,100,55,0,0,9,15,2,1,0,30,0,0,2,0,60,35,0}, // STRINGS - cinematic: string section
         {2,60,0,45,60,100,25,0,40,15,20,2,1,0,30,0,0,1,0,70,40,0}, // DARK - cinematic: saw + sub, driven and dark (analog paraphonic feel)
         {6,50,30,45,40,100,40,0,10,6,30,2,1,0,30,0,0,0,3,70,30,0}, // CATHEDRAL - cinematic: 1 : sqrt2 : sqrt3
         {10,20,45,45,0,20,100,0,0,30,15,3,1,0,30,0,0,0,1,85,55,0}, // BOWL - meditative: inharmonic struck bowl, slow beating, just
         {5,40,15,25,0,35,75,0,0,0,0,0,1,1,30,0,0,2,0,40,20,0}, // FM PIANO - soul: FM piano, bright hit that darkens
-        {10,15,30,25,0,30,90,0,0,55,25,3,1,1,30,0,0,1,1,45,25,0}, // VIBES - jazz: vibraphone, tremolo, just
         {1,50,0,35,40,100,45,0,5,25,60,4,1,0,30,0,0,1,0,60,35,0}, // PWM PAD - retro: pulse width that sweeps (mid-80s analog poly)
-        {9,60,20,25,10,60,70,1,0,20,20,4,1,1,30,0,0,1,0,45,30,0}, // DIGI VOX - retro: 12-bit digital vowel wave (late-80s additive / PD synths)
         {1,20,0,18,5,50,45,3,15,20,10,1,1,1,30,0,0,1,0,40,20,0}, // LOFI KEYS - urban: SB 11k keys, tape wow
         {1,60,0,30,20,100,50,5,20,40,25,4,1,2,30,0,0,0,0,40,35,0}, // RUST - industrial: driven 4k grit
-        {7,60,40,15,0,40,80,0,0,0,0,0,3,0,30,0,0,0,0,30,30,0}, // PLUCK - pop: plucked string
         {0,70,0,10,0,0,100,0,0,35,50,4,3,1,30,0,0,0,0,20,40,0} // GLASS ARP - arp: folded sine, the fold moves (phase-distortion feel)
     };
 
