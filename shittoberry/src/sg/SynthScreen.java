@@ -55,11 +55,11 @@ public final class SynthScreen extends FullScreen {
         // SOUND + FX: the timbre (what a preset sets)
         PRESET_ROW, Synth.P_ENGINE, Synth.P_TIMBRE,
         Synth.P_ATTACK, Synth.P_LENGTH, Synth.P_RELEASE, Synth.P_CUTOFF,
-        Synth.P_SPACE, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH,
+        Synth.P_SPACE, Synth.P_CHORUS, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH,
         // COMPOSE: the engine behind it, from the note you press (presets never touch it)
         Synth.P_PLAY, Synth.P_SCALE, Synth.P_VOICE
     };
-    private static final int[] GROUP_START = {0, 7, 12};
+    private static final int[] GROUP_START = {0, 7, 13};
     private static final String[] GROUP_NAMES = {"SOUND", "FX", "COMPOSE"};
 
     /** One-line hint shown when a parameter is selected (indexed by Synth.P_*). */
@@ -87,7 +87,8 @@ public final class SynthScreen extends FullScreen {
         "SPACE: reverb + delay (wheel click)",
         "SEED",
         "DEG",
-        "SHAPE"
+        "SHAPE",
+        "CHORUS: off, 80s chorus, vibrato"
     };
 
     // bottom help, always visible: main keys on the left, extra functions on the right
@@ -1015,7 +1016,7 @@ public final class SynthScreen extends FullScreen {
             return;
         }
         int max = Synth.PARAM_MAX[i];
-        if (i == Synth.P_SCALE || i == Synth.P_VOICE || i == Synth.P_CRUSH) {
+        if (i == Synth.P_SCALE || i == Synth.P_VOICE || i == Synth.P_CRUSH || i == Synth.P_CHORUS) {
             // lists go round: after the last value comes the first again
             p[i] = (p[i] + (delta > 0 ? 1 : -1) + max + 1) % (max + 1);
             return;
@@ -1063,7 +1064,7 @@ public final class SynthScreen extends FullScreen {
 
     private static boolean PARAM_FINE(int i) {
         return i == PRESET_ROW || i == Synth.P_BITS || i == Synth.P_ENGINE || i == Synth.P_LFO_DEST || i == Synth.P_PLAY || i == Synth.P_SCALE
-                || i == Synth.P_VOICE || i == Synth.P_TUNE || i == Synth.P_CRUSH;
+                || i == Synth.P_VOICE || i == Synth.P_TUNE || i == Synth.P_CRUSH || i == Synth.P_CHORUS;
     }
 
     /** On-device probe: free RAM, audio outputs, and render time of every engine (note C4). */

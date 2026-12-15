@@ -97,7 +97,7 @@ La lista ha due parti: prima il **timbro**, poi il **motore** che compone dalla 
 | Gruppo | Parametri |
 |---|---|
 | SOUND | PRESET (solo timbro, + i tuoi INT 1-9), ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TONE (0 puro, 100 ricco/nasale), ATTACK, LENGTH, RELEASE, CUTOFF |
-| FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), DRIVE, CRUSH, LFO RATE / DEPTH |
+| FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), CHORUS (`OFF`, `CHORUS` anni 80 in mono: copia ritardata 8-16 ms a 0,6 Hz sommata al suono; `VIBRATO`: 5,5 Hz), DRIVE, CRUSH, LFO RATE / DEPTH |
 | COMPOSE (nomi in verde) | PLAY (`NOTE` `CHORD` `PROG` `ARP`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5) |
 
 **I preset sono solo timbro**: motore, tono, inviluppo, filtro, effetti (e il colore d'accordatura nascosto). Non toccano PLAY, SCALE, VOICES né gli accordi: scegli tu armonia e modo, il preset cambia solo il suono. 12 preset, uno per carattere: INIT, FOG PAD, CHOIR, TAPE DRIFT, DARK, CATHEDRAL, BOWL (pad, ambient, cinema), FM PIANO, PWM PAD (soul / retro), LOFI KEYS, RUST (urban / industrial), GLASS ARP (arp). Ispirati a synth digitali e analogici fine anni '80 (phase distortion, workstation, additivi, poly analogici) e a pad su nastro anni '90. Alcuni usano motori "vintage" nascosti (FM, BELL, WTAB, ORGAN, PLUCK, SAW): la riga ENGINE ne mostra il nome, e con `B`/`N` torni ai quattro motori semplici. Ogni render viene portato a un livello pieno (picco circa -1,5 dB, al massimo 4x), così i pad scuri escono forti come quelli brillanti. Gli INT 1-9 invece sono istantanee complete: ricaricano anche armonia e modo.

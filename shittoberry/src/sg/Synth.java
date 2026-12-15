@@ -72,7 +72,8 @@ public final class Synth {
     public static final int P_SEED = 21;    // hidden: which roll PROG uses (a new one on every key)
     public static final int P_DEG = 22;     // hidden: chords start on scale degree P_DEG - 7 (GEN walks it)
     public static final int P_SHAPE = 23;   // hidden: colour of a CHORD (ARM walks it), 0 = plain
-    public static final int NPARAMS = 24;
+    public static final int P_CHORUS = 24;  // OFF / CHORUS / VIBRATO: a short modulated delay on the mix
+    public static final int NPARAMS = 25;
 
     /** Base tempo: PROG chords snap to half beats, ECHO is a dotted eighth, GEN keeps the grid. */
     public static final int BPM = 85;
@@ -84,10 +85,10 @@ public final class Synth {
     public static final String[] PARAM_NAMES = {
         "ENGINE", "TONE", "COLOR", "LENGTH", "ATTACK", "DECAY", "CUTOFF", "CRUSH", "DRIVE",
         "LFO RATE", "LFO DEPTH", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS",
-        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE"
+        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE", "CHORUS"
     };
     public static final int[] PARAM_MAX = {
-        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3
+        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3, 2
     };
 
     /** The engines offered on screen (the others stay for the probe): simple sources only. */
@@ -96,6 +97,7 @@ public final class Synth {
     public static final String[] CRUSH_NAMES = {"CLEAN", "AKAI 12", "SB 22k", "SB 11k", "FT 8363", "MOD 4k"};
     private static final int[] CRUSH_BITS = {16, 12, 8, 8, 8, 8};
     private static final int[] CRUSH_HZ = {0, 0, 22050, 11025, 8363, 4181};
+    public static final String[] CHORUS_NAMES = {"OFF", "CHORUS", "VIBRATO"};
     public static final String[] LFO_DEST_NAMES = {"OFF", "PITCH", "CUTOFF", "AMP", "TIMBRE"};
     public static final int PLAY_NOTE = 0;
     public static final int PLAY_CHORD = 1;
@@ -263,11 +265,19 @@ public final class Synth {
         if (n <= P_SPACE) {
             p[P_SPACE] = 5; // always a little air
         }
+        if (n <= P_CHORUS) {
+            String k = "|" + PRESET_NAMES[idx] + "|";
+            p[P_CHORUS] = CHORUS_ON.indexOf(k) >= 0 ? 1 : (VIBRATO_ON.indexOf(k) >= 0 ? 2 : 0);
+        }
         if (n <= P_BITS) {
             // retro-futuro presets get the 12-bit sampler grit, everything else stays 16-bit
             p[P_BITS] = PRESET_NAMES[idx].startsWith("VHS") ? 2 : 0;
         }
     }
+
+    // CHORUS of each preset, by name (rows predate the column): pads get the 80s chorus, the tape one wobbles
+    private static final String CHORUS_ON = "|FOG PAD|CHOIR|PWM PAD|FM PIANO|";
+    private static final String VIBRATO_ON = "|TAPE DRIFT|LOFI KEYS|";
 
     // what a preset does NOT change: the harmony stays the one you chose
     private static final int[] HARMONY = {P_PLAY, P_SCALE, P_VOICE, P_PROG, P_SEED, P_DEG, P_SHAPE};
@@ -315,6 +325,7 @@ public final class Synth {
         p[P_SEED] = rnd(r, 0, 9999);
         p[P_DEG] = 7;
         p[P_SHAPE] = 0;
+        p[P_CHORUS] = rnd(r, 0, 2);
     }
 
     // GEN (ALT+G) space proportions: 1, sqrt2, phi (x10000)
@@ -436,6 +447,8 @@ public final class Synth {
                 return attackMs(p) + "ms";
             case P_CRUSH:
                 return CRUSH_NAMES[p[i]];
+            case P_CHORUS:
+                return CHORUS_NAMES[p[i]];
             case P_LFO_DEST:
                 return LFO_DEST_NAMES[p[i]];
             case P_PLAY:
@@ -873,7 +886,61 @@ public final class Synth {
     }
 
     private static short[] renderPcm(int base, int[] p, boolean loop) {
-        return level(space(dryPcm(base, p, loop), p, loop));
+        return level(space(chorus(dryPcm(base, p, loop), p, loop), p, loop));
+    }
+
+    /**
+     * CHORUS (mono, like an 80s poly's chorus summed to one jack): the mix plus a copy delayed
+     * 12 +-4 ms by a slow 0.6 Hz triangle, so the two beat softly. VIBRATO: only the copy,
+     * 5 +-2 ms at 5.5 Hz, so the pitch wobbles. One cheap pass; the LFO makes a whole number of
+     * cycles over the sound and loops read round, so a HOLD loop stays seamless.
+     */
+    private static short[] chorus(short[] x, int[] p, boolean loop) {
+        int m = p[P_CHORUS];
+        if (m == 0) {
+            return x;
+        }
+        boolean vib = (m == 2);
+        int n = x.length;
+        if (n < 64) {
+            return x;
+        }
+        int hz100 = vib ? 550 : 60;
+        int base = (RATE * (vib ? 5 : 12) / 1000) << 8;  // Q8 samples
+        int dep = (RATE * (vib ? 2 : 4) / 1000) << 8;
+        long cycles = ((long) n * hz100 + RATE * 50L) / (RATE * 100L);
+        if (cycles < 1) {
+            cycles = 1;
+        }
+        int inc = (int) ((cycles << 32) / n);
+        int ph = 0;
+        short[] y = new short[n];
+        for (int i = 0; i < n; i++) {
+            int t = ph >>> 16;
+            int lfo = (t < 32768) ? (t * 2 - 32768) : (98303 - t * 2); // +-32767
+            ph += inc;
+            int d = base + (int) (((long) dep * lfo) >> 15);
+            int j = i - (d >> 8);
+            int fr = d & 255;
+            int a = tap(x, j, loop);
+            int b = tap(x, j - 1, loop);
+            int wet = a + (((b - a) * fr) >> 8);
+            int o = vib ? wet : ((x[i] + wet) * 5) >> 3; // dry + wet at 0.625 each
+            if (o > 32767) {
+                o = 32767;
+            } else if (o < -32767) {
+                o = -32767;
+            }
+            y[i] = (short) o;
+        }
+        return y;
+    }
+
+    private static int tap(short[] x, int j, boolean loop) {
+        if (j >= 0) {
+            return x[j];
+        }
+        return loop ? x[j + x.length] : 0;
     }
 
     /**
