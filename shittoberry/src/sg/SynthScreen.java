@@ -486,7 +486,8 @@ public final class SynthScreen extends FullScreen {
         }
 
         private void store(int n, byte[] w) {
-            if (cacheBytes + w.length <= CACHE_MAX) {
+            // keep at least FREE_MIN of heap for the next render, whatever the phone has
+            if (cacheBytes + w.length <= CACHE_MAX && Runtime.getRuntime().freeMemory() > FREE_MIN + w.length) {
                 wavs.put(new Integer(n), w);
                 cacheBytes += w.length;
             }
@@ -978,6 +979,10 @@ public final class SynthScreen extends FullScreen {
                 msg = "STOP  (ALT+1..9 now saves)";
                 break;
             case ' ':
+                if (genOn) {
+                    msg = "GEN already loops: Q or ALT+G stops";
+                    break;
+                }
                 hold = !hold;
                 if (hold) {
                     trigger();

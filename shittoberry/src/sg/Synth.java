@@ -272,7 +272,7 @@ public final class Synth {
         p[P_SCALE] = rnd(r, 0, SCALES.length - 1);
         p[P_PROG] = rnd(r, 0, PROGS.length - 1);
         p[P_VOICE] = rnd(r, 0, 2);
-        p[P_TUNE] = (rnd(r, 0, 2) == 0) ? rnd(r, 2, 4) : 0;
+        p[P_TUNE] = (rnd(r, 0, 3) == 0) ? 1 : 0; // random stays musical: equal or just, never the odd ratios
         p[P_STEP] = rnd(r, 10, 60);
         p[P_BITS] = (rnd(r, 0, 3) == 0) ? rnd(r, 1, 3) : 0;
         p[P_RELEASE] = rnd(r, 10, 80);
@@ -281,11 +281,26 @@ public final class Synth {
         p[P_DEG] = 7;
     }
 
+    /** Most voice-milliseconds one event may cost: about 20 s of rendering and ~2 MB on the 8707. */
+    public static final int MAX_VOICE_MS = 20000;
+
     public static int lengthMs(int[] p) {
         int ms = 100 + p[P_LENGTH] * 40;
+        int mode = p[P_PLAY];
+        if (mode == PLAY_CHORD || mode == PLAY_PROG) {
+            // long chords x many voices x many chords would freeze the phone: cap the length
+            int cost = chordVoices(p) * ((mode == PLAY_PROG) ? progOf(p).length : 1);
+            if (ms * cost > MAX_VOICE_MS) {
+                ms = MAX_VOICE_MS / cost;
+            }
+        }
         if (p[P_PLAY] == PLAY_PROG) {
             // progressions sit on the BPM grid (half beats), so a sampled loop is in time
             int halves = (ms * BPM * 2 + 30000) / 60000;
+            int cost = chordVoices(p) * progOf(p).length;
+            while (halves > 1 && (halves * 30000 / BPM) * cost > MAX_VOICE_MS) {
+                halves--; // rounding must not go past the CPU cap
+            }
             if (halves < 1) {
                 halves = 1;
             }
