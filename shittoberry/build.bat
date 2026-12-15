@@ -16,7 +16,7 @@ if not exist "%JDE%\lib\net_rim_api.jar" goto nojde
 if not exist "%JDK%\bin\javac.exe" goto nojdk
 if not exist src\sg\Synth.java goto nosrc
 
-set SRC=src\sg\Synth.java src\sg\Sound.java src\sg\AudioOut.java src\sg\SynthScreen.java src\sg\ShittoBerry.java
+set SRC=src\sg\Synth.java src\sg\Gen.java src\sg\Sound.java src\sg\AudioOut.java src\sg\SynthScreen.java src\sg\ShittoBerry.java
 if /i "%1"=="lite" goto lite
 if /i "%1"=="wav" goto wav
 set SRC=%SRC% src\sg\MmapiSound.java src\sg\Tones.java src\sg\AlertSound.java

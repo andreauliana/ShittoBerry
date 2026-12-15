@@ -58,15 +58,22 @@ public final class Synth {
     public static final int P_PROG = 16;    // which chord progression (PLAY = PROG)
     public static final int P_VOICE = 17;   // TRIAD / 7TH / 9TH
     public static final int P_TUNE = 18;    // EQUAL / JUST / PRIME / ROOTS
-    public static final int NPARAMS = 19;
+    public static final int P_RELEASE = 19; // fade-out at the end: 0 = cut, 100 = last 60% of the note
+    public static final int P_ECHO = 20;    // feedback echo, dotted 1/8 at BPM (mono: no ping-pong)
+    public static final int NPARAMS = 21;
+
+    /** Base tempo: PROG chords snap to half beats, ECHO is a dotted eighth, GEN keeps the grid. */
+    public static final int BPM = 85;
+    /** Echo time: dotted eighth = 3/4 beat, in samples. */
+    public static final int ECHO_SAMPLES = RATE * 60 * 3 / (4 * BPM);
 
     public static final String[] PARAM_NAMES = {
         "ENGINE", "TIMBRE", "COLOR", "LENGTH", "ATTACK", "DECAY", "CUTOFF", "CRUSH", "DRIVE",
         "LFO RATE", "LFO DEPTH", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS",
-        "PROG", "VOICE", "TUNE"
+        "PROG", "VOICE", "TUNE", "RELEASE", "ECHO"
     };
     public static final int[] PARAM_MAX = {
-        ENGINES - 1, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4, 4, 4, 100, 4, 5, 2, 3
+        ENGINES - 1, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4, 4, 3, 100, 4, 3, 2, 3, 100, 100
     };
     public static final String[] LFO_DEST_NAMES = {"OFF", "PITCH", "CUTOFF", "AMP", "TIMBRE"};
     public static final int PLAY_NOTE = 0;
@@ -75,24 +82,21 @@ public final class Synth {
     public static final int PLAY_ARP = 3;
     public static final int PLAY_ARP_RND = 4;
     public static final String[] PLAY_NAMES = {"NOTE", "CHORD", "PROG", "ARP", "ARP RND"};
-    public static final String[] SCALE_NAMES = {"MINOR", "DORIAN", "MAJOR", "LYDIAN", "PENTA"};
+    public static final String[] SCALE_NAMES = {"MINOR", "DORIAN", "PENTA", "LYDIAN"};
     private static final int[][] SCALES = {
         {0, 2, 3, 5, 7, 8, 10},
         {0, 2, 3, 5, 7, 9, 10},
-        {0, 2, 4, 5, 7, 9, 11},
-        {0, 2, 4, 6, 7, 9, 11},
-        {0, 3, 5, 7, 10}
+        {0, 3, 5, 7, 10},
+        {0, 2, 4, 6, 7, 9, 11}
     };
 
     // ---- progressions: scale degrees (0 = the key you press). Names in roman numerals.
-    public static final String[] PROG_NAMES = {"I-VI", "I-IV", "I-VII-VI", "II-V-I", "I-V-VI-IV", "VI-VII-I"};
+    public static final String[] PROG_NAMES = {"I-VI", "I-IV", "I-VII-VI", "II-V-I"};
     private static final int[][] PROGS = {
         {0, 5},
         {0, 3},
         {0, 6, 5},
-        {1, 4, 0},
-        {0, 4, 5, 3},
-        {5, 6, 0}
+        {1, 4, 0}
     };
     public static final String[] VOICE_NAMES = {"TRIAD", "7TH", "9TH"};
     // chord tones as scale-degree steps above the chord root
@@ -120,7 +124,7 @@ public final class Synth {
         "X PLUCKS", "X NEON SAW", "X GLASS ARP", "X RANDOM",
         "R LASER", "R CHIP LEAD", "R VHS PAD", "R CASSETTE", "R FM BASS",
         "I HUM", "I STATIC", "I SONAR", "I CHOIR", "I TAPE ORGAN",
-        "P SOUL 7TH", "P CINEMA", "P HIPHOP", "P WESTMINSTER", "P PRIME BELLS"
+        "P SOUL 7TH", "P CINEMA", "P HIPHOP", "P WINCHESTER", "P PRIME BELLS"
     };
     public static final int PRESET_MAX = PRESET_NAMES.length - 1;
     private static final int[][] PRESETS = {
@@ -135,9 +139,9 @@ public final class Synth {
         {10, 45, 55, 55, 0, 10, 100, 0, 0, 0, 0, 0, 0, 0, 30},         // M CHIME
         {8, 25, 40, 100, 55, 100, 60, 0, 0, 11, 55, 3, 0, 0, 30},      // M BREATH
         {7, 60, 85, 30, 0, 100, 100, 0, 0, 0, 0, 0, 3, 3, 20},         // M LOTUS (arp, lydian)
-        {7, 55, 70, 40, 0, 100, 100, 0, 0, 0, 0, 0, 3, 4, 20},         // X PLUCKS (arp, penta)
+        {7, 55, 70, 40, 0, 100, 100, 0, 0, 0, 0, 0, 3, 2, 20},         // X PLUCKS (arp, penta)
         {2, 40, 0, 20, 0, 20, 45, 0, 10, 0, 0, 0, 3, 0, 15},           // X NEON SAW
-        {10, 30, 55, 50, 0, 15, 100, 0, 0, 0, 0, 0, 3, 4, 35},         // X GLASS ARP
+        {10, 30, 55, 50, 0, 15, 100, 0, 0, 0, 0, 0, 3, 2, 35},         // X GLASS ARP
         {5, 45, 25, 25, 0, 25, 70, 0, 0, 0, 0, 0, 4, 1, 18},           // X RANDOM
         {12, 70, 20, 8, 0, 0, 100, 20, 20, 0, 0, 0, 0, 0, 30},         // R LASER
         {1, 35, 0, 20, 0, 60, 100, 35, 0, 55, 20, 1, 0, 0, 30},        // R CHIP LEAD
@@ -150,11 +154,11 @@ public final class Synth {
         {9, 15, 50, 70, 50, 100, 65, 0, 0, 9, 40, 4, 1, 3, 30},        // I CHOIR (chord, lydian)
         {8, 60, 70, 100, 30, 100, 50, 15, 10, 4, 55, 2, 0, 0, 30},     // I TAPE ORGAN
         // progressions: ... PLAY SCALE STEP BITS PROG VOICE TUNE
-        {9, 40, 30, 18, 5, 70, 55, 0, 5, 10, 15, 1, 2, 1, 30, 0, 3, 1, 0},   // P SOUL 7TH (II-V-I dorian, 7th)
-        {9, 70, 50, 25, 40, 100, 40, 0, 0, 9, 30, 2, 2, 0, 30, 0, 2, 0, 0},  // P CINEMA (I-VII-VI minor)
-        {8, 30, 40, 22, 2, 50, 50, 30, 10, 0, 0, 0, 2, 0, 30, 2, 0, 1, 0},   // P HIPHOP (I-VI minor 7th, 12 bit)
-        {0, 20, 0, 45, 40, 100, 60, 0, 0, 6, 20, 2, 1, 0, 30, 0, 0, 1, 3},   // P WESTMINSTER (1 : sqrt2 : sqrt3 : 2)
-        {10, 30, 55, 40, 0, 15, 100, 0, 0, 0, 0, 0, 3, 4, 30, 0, 0, 0, 2}    // P PRIME BELLS (arp, prime ratios)
+        {9, 40, 30, 18, 5, 70, 55, 0, 5, 10, 15, 1, 2, 1, 30, 0, 3, 1, 0, 40, 20},   // P SOUL 7TH (II-V-I dorian, 7th)
+        {9, 70, 50, 25, 40, 100, 40, 0, 0, 9, 30, 2, 2, 0, 30, 0, 2, 0, 0, 60, 35},  // P CINEMA (I-VII-VI minor)
+        {8, 30, 40, 22, 2, 50, 50, 30, 10, 0, 0, 0, 2, 0, 30, 2, 0, 1, 0, 20, 15},   // P HIPHOP (I-VI minor 7th, 12 bit)
+        {0, 20, 0, 45, 40, 100, 60, 0, 0, 6, 20, 2, 1, 0, 30, 0, 0, 1, 3, 70, 30},   // P WINCHESTER (1 : sqrt2 : sqrt3 : 2)
+        {10, 30, 55, 40, 0, 15, 100, 0, 0, 0, 0, 0, 3, 2, 30, 0, 0, 0, 2, 30, 40}    // P PRIME BELLS (arp, prime ratios)
     };
 
     public static final int MIN_NOTE = 12;
@@ -229,6 +233,13 @@ public final class Synth {
             p[P_VOICE] = 0;
             p[P_TUNE] = 0;
         }
+        if (n <= P_RELEASE) {
+            // older rows: sustained sounds get a slow tail, short ones a quick one
+            p[P_RELEASE] = (p[P_DECAY] >= 60) ? 40 : 15;
+        }
+        if (n <= P_ECHO) {
+            p[P_ECHO] = 0;
+        }
         if (n <= P_BITS) {
             // retro-futuro presets get the 12-bit sampler grit, everything else stays 16-bit
             p[P_BITS] = PRESET_NAMES[idx].startsWith("R ") ? 2 : 0;
@@ -254,16 +265,27 @@ public final class Synth {
         p[P_LFO_DEPTH] = rnd(r, 0, 60);
         p[P_LFO_DEST] = rnd(r, 0, 4);
         p[P_PLAY] = (rnd(r, 0, 2) == 0) ? rnd(r, 1, 4) : 0;
-        p[P_SCALE] = rnd(r, 0, 4);
+        p[P_SCALE] = rnd(r, 0, SCALES.length - 1);
         p[P_PROG] = rnd(r, 0, PROGS.length - 1);
         p[P_VOICE] = rnd(r, 0, 2);
         p[P_TUNE] = (rnd(r, 0, 3) == 0) ? rnd(r, 1, 3) : 0;
         p[P_STEP] = rnd(r, 10, 60);
         p[P_BITS] = (rnd(r, 0, 3) == 0) ? rnd(r, 1, 3) : 0;
+        p[P_RELEASE] = rnd(r, 10, 80);
+        p[P_ECHO] = (rnd(r, 0, 2) == 0) ? rnd(r, 10, 50) : 0;
     }
 
     public static int lengthMs(int[] p) {
-        return 100 + p[P_LENGTH] * 40;
+        int ms = 100 + p[P_LENGTH] * 40;
+        if (p[P_PLAY] == PLAY_PROG) {
+            // progressions sit on the BPM grid (half beats), so a sampled loop is in time
+            int halves = (ms * BPM * 2 + 30000) / 60000;
+            if (halves < 1) {
+                halves = 1;
+            }
+            ms = halves * 30000 / BPM;
+        }
+        return ms;
     }
 
     public static int attackMs(int[] p) {
@@ -279,7 +301,13 @@ public final class Synth {
             case P_ENGINE:
                 return ENGINE_NAMES[p[i]];
             case P_LENGTH:
+                if (p[P_PLAY] == PLAY_PROG) {
+                    int h = (lengthMs(p) * BPM * 2 + 30000) / 60000;
+                    return lengthMs(p) + "ms " + (h / 2) + (h % 2 == 1 ? ".5" : "") + " beat";
+                }
                 return lengthMs(p) + "ms";
+            case P_ECHO:
+                return p[i] == 0 ? "OFF" : p[i] + " (" + BPM + " bpm)";
             case P_ATTACK:
                 return attackMs(p) + "ms";
             case P_LFO_DEST:
@@ -439,6 +467,18 @@ public final class Synth {
 
     /** Number of samples in the finished sound. */
     public static int totalSamples(int[] p, boolean loop) {
+        return drySamples(p, loop) + echoTail(p, loop);
+    }
+
+    /** Extra samples after a one-shot sound for the echo repeats to die out. */
+    public static int echoTail(int[] p, boolean loop) {
+        if (loop || p[P_ECHO] == 0) {
+            return 0;
+        }
+        return ECHO_SAMPLES * (1 + p[P_ECHO] / 30);
+    }
+
+    private static int drySamples(int[] p, boolean loop) {
         int len = RATE * lengthMs(p) / 1000;
         if (!isArp(p)) {
             return len * progLength(p);
@@ -465,9 +505,31 @@ public final class Synth {
 
     // ------------------------------------------------------------------ public render API
 
+    // render progress for the loader bar: samples synthesised so far / expected
+    private static volatile int progDone;
+    private static volatile int progTotal = 1;
+
+    /** Progress of the running render, 0 .. 99 percent. */
+    public static int progress() {
+        int v = (int) ((long) progDone * 100 / progTotal);
+        return v > 99 ? 99 : v;
+    }
+
+    private static void startProgress(int[] p, boolean loop) {
+        progDone = 0;
+        progTotal = Math.max(1, workSamples(p, loop));
+    }
+
     /** Renders one event (note, chord or arp pattern) as a complete WAV file. */
     public static byte[] play(int note, int[] p, boolean loop) {
-        return toWav(renderPcm(clampNote(note), p, loop));
+        startProgress(p, loop);
+        return toWav(renderPcm(freq100(clampNote(note)), p, loop));
+    }
+
+    /** Same as play, but the key is a frequency x100 (GEN mode walks on exact ratios). */
+    public static byte[] playF(int f100, int[] p, boolean loop) {
+        startProgress(p, loop);
+        return toWav(renderPcm(clampF(f100), p, loop));
     }
 
     /** Single non-looped render. */
@@ -499,10 +561,57 @@ public final class Synth {
         return out;
     }
 
-    private static short[] renderPcm(int note, int[] p, boolean loop) {
+    private static short[] renderPcm(int base, int[] p, boolean loop) {
+        return echo(dryPcm(base, p, loop), p, loop);
+    }
+
+    /**
+     * Feedback echo (dotted 1/8 at BPM), one pass over the finished mono mix, so it costs
+     * almost nothing next to the oscillators. The repeats get darker (lowpass in the loop).
+     * HOLD loops wrap the echo around, so the loop has no gap; one-shots get a tail.
+     */
+    private static short[] echo(short[] x, int[] p, boolean loop) {
+        int e = p[P_ECHO];
+        if (e == 0) {
+            return x;
+        }
+        final int d = ECHO_SAMPLES;
+        final int fb = 6000 + e * 160;     // feedback x/32768: 0.19 .. 0.67
+        final int wet = 8000 + e * 200;    // echo level x/32768
+        int n = x.length;
+        int total = loop ? n : n + echoTail(p, false);
+        int[] buf = new int[total];
+        short[] out = new short[total];
+        int passes = loop ? 3 : 1;         // loops: let the wrapped repeats build up
+        for (int pass = 0; pass < passes; pass++) {
+            int lp = 0;
+            for (int i = 0; i < total; i++) {
+                int j = i - d;
+                if (j < 0) {
+                    if (!loop) {
+                        j = -1;
+                    } else {
+                        while (j < 0) {
+                            j += total;
+                        }
+                    }
+                }
+                int del = (j < 0) ? 0 : buf[j];
+                lp += (del - lp) >> 2;     // darker repeats
+                int in = (i < n) ? x[i] : 0;
+                buf[i] = in + ((lp * fb) >> 15);
+                if (pass == passes - 1) {
+                    out[i] = (short) sat(in + ((del * wet) >> 15));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static short[] dryPcm(int base, int[] p, boolean loop) {
         int len = RATE * lengthMs(p) / 1000;
         int mode = p[P_PLAY];
-        int[][] f = plan(note, p, true);
+        int[][] f = plan(base, p, true);
         if (mode == PLAY_NOTE) {
             return voice(f[0][0], p, len, loop);
         }
@@ -516,9 +625,30 @@ public final class Synth {
         if (mode == PLAY_PROG) {
             // one chord after the other; each has its own envelope, so a HOLD loop restarts cleanly
             int[] mix = new int[len * f.length];
+            // common tones (voice leading keeps them) are rendered once and reused:
+            // a voice depends only on its frequency, so this saves CPU without changing the sound
+            int[] doneF = new int[f.length * 4];
+            short[][] doneV = new short[doneF.length][];
+            int nDone = 0;
             for (int c = 0; c < f.length; c++) {
                 for (int k = 0; k < f[c].length; k++) {
-                    add(mix, voice(f[c][k], p, len, false), c * len, false);
+                    short[] v = null;
+                    for (int j = 0; j < nDone; j++) {
+                        if (doneF[j] == f[c][k]) {
+                            v = doneV[j];
+                            break;
+                        }
+                    }
+                    if (v == null) {
+                        v = voice(f[c][k], p, len, false);
+                        if (nDone < doneF.length) {
+                            doneF[nDone] = f[c][k];
+                            doneV[nDone++] = v;
+                        }
+                    } else {
+                        progDone += len; // reused: count it as done for the loader
+                    }
+                    add(mix, v, c * len, false);
                 }
             }
             return level(mix, f[0].length);
@@ -526,7 +656,7 @@ public final class Synth {
         // arpeggio of 8 steps; note tails overlap and (in loop mode) wrap around
         int step = RATE * stepMs(p) / 1000;
         int nl = arpNoteLen(p);
-        int[] mix = new int[totalSamples(p, loop)];
+        int[] mix = new int[drySamples(p, loop)];
         for (int k = 0; k < 8; k++) {
             add(mix, voice(f[k][0], p, nl, false), k * step, loop);
         }
@@ -555,8 +685,9 @@ public final class Synth {
     /** Mix of n voices back to 16 bit (about 1/n, a little hotter). */
     private static short[] level(int[] mix, int n) {
         short[] out = new short[mix.length];
+        final int g = 103 * 65536 / (100 * n); // multiply + shift: no division per sample
         for (int i = 0; i < mix.length; i++) {
-            out[i] = (short) sat(mix[i] * 103 / (100 * n));
+            out[i] = (short) sat((int) (((long) mix[i] * g) >> 16));
         }
         return out;
     }
@@ -567,19 +698,19 @@ public final class Synth {
      * Used by the MIDI and TONE outputs; ROOTS is rounded to the nearest semitone there.
      */
     public static int[][] chords(int note, int[] p) {
-        return plan(clampNote(note), p, false);
+        return plan(freq100(clampNote(note)), p, false);
     }
 
-    /** Pressed key (= the key of the scale) -> semitones (freq false) or frequencies x100 (freq true). */
-    private static int[][] plan(int note, int[] p, boolean freq) {
+    /** Key frequency x100 -> semitones (freq false) or frequencies x100 (freq true) of every step. */
+    private static int[][] plan(int base, int[] p, boolean freq) {
         int mode = p[P_PLAY];
         int scale = p[P_SCALE];
         int tune = p[P_TUNE];
         if (mode == PLAY_NOTE) {
-            return new int[][] {{freq ? freq100(note) : 0}};
+            return new int[][] {{freq ? base : 0}};
         }
         if (mode >= PLAY_ARP) {
-            int[] seq = arpSeq(mode, note);
+            int[] seq = arpSeq(mode, base / 100);
             int[][] out = new int[8][1];
             for (int k = 0; k < 8; k++) {
                 int st;
@@ -588,10 +719,10 @@ public final class Synth {
                     // ROOTS arp: 1, sqrt2, sqrt3, then the same an octave up
                     int i = seq[k];
                     st = ROOT_SEMI[i % 3] + 12 * (i / 3);
-                    f = (int) ((long) freq100(note) * ROOTS[i % 3] / 10000) << (i / 3);
+                    f = clampF((int) ((long) base * ROOTS[i % 3] / 10000) << (i / 3));
                 } else {
                     st = semi(scale, seq[k]);
-                    f = tuned(note, st, tune);
+                    f = tuned(base, st, tune);
                 }
                 out[k][0] = freq ? f : st;
             }
@@ -605,16 +736,16 @@ public final class Synth {
             if (tune == 3) {
                 // ROOTS: the chord root from the scale, then sqrt1 : sqrt2 : sqrt3 : sqrt4 above it
                 int r = wrap(semi(scale, d), 0);
-                int fr = tuned(note, r, 0);
+                int fr = tuned(base, r, 0);
                 for (int k = 0; k < voicing.length; k++) {
-                    out[c][k] = freq ? (int) ((long) fr * ROOTS[k] / 10000) : r + ROOT_SEMI[k];
+                    out[c][k] = freq ? clampF((int) ((long) fr * ROOTS[k] / 10000)) : r + ROOT_SEMI[k];
                 }
                 continue;
             }
             for (int k = 0; k < voicing.length; k++) {
                 // keep every chord tone close to the key note: smooth voice leading between chords
                 int st = wrap(semi(scale, d + voicing[k]), 4);
-                out[c][k] = freq ? tuned(note, st, tune) : st;
+                out[c][k] = freq ? tuned(base, st, tune) : st;
             }
         }
         return out;
@@ -634,18 +765,45 @@ public final class Synth {
         return st;
     }
 
-    /** Frequency x100 of the note st semitones above key note, in tuning tune. */
-    private static int tuned(int note, int st, int tune) {
-        if (tune == 0 || tune >= TUNE_RATIO.length) {
-            return freq100(clampNote(note + st));
-        }
+    // equal temperament, x10000
+    private static final int[] EQUAL_RATIO = {10000, 10595, 11225, 11892, 12599, 13348, 14142, 14983, 15874, 16818, 17818, 18877};
+
+    /** Frequency x100 of the note st semitones above the key frequency base, in tuning tune. */
+    public static int tuned(int base, int st, int tune) {
+        int[] tab = (tune == 1 || tune == 2) ? TUNE_RATIO[tune] : EQUAL_RATIO;
         int oct = (st >= 0) ? st / 12 : -((11 - st) / 12);
         int r = st - 12 * oct;
-        long f = (long) freq100(note) * TUNE_RATIO[tune][r] / 10000;
+        long f = (long) base * tab[r] / 10000;
         f = (oct >= 0) ? (f << oct) : (f >> (-oct));
+        return clampF((int) f);
+    }
+
+    /** Keeps a frequency x100 inside the playable range (C0 .. C8). */
+    public static int clampF(int f) {
         int lo = freq100(MIN_NOTE);
         int hi = freq100(MAX_NOTE);
-        return (int) ((f < lo) ? lo : (f > hi ? hi : f));
+        return (f < lo) ? lo : (f > hi ? hi : f);
+    }
+
+    /** Semitones of scale degree d (any integer, octaves wrap). */
+    public static int degreeSemi(int[] p, int d) {
+        int n = SCALES[p[P_SCALE]].length;
+        int oct = (d >= 0) ? d / n : -((n - 1 - d) / n);
+        return semi(p[P_SCALE], d - oct * n) + 12 * oct;
+    }
+
+    /** Nearest MIDI note to a frequency x100 (for the MIDI / TONE outputs in GEN mode). */
+    public static int noteOf(int f100) {
+        int best = MIN_NOTE;
+        int bd = Integer.MAX_VALUE;
+        for (int n = MIN_NOTE; n <= MAX_NOTE; n++) {
+            int d = Math.abs(freq100(n) - f100);
+            if (d < bd) {
+                bd = d;
+                best = n;
+            }
+        }
+        return best;
     }
 
     private static int[] arpSeq(int mode, int seed) {
@@ -829,23 +987,37 @@ public final class Synth {
         final int bitShift = p[P_BITS] * 2;
         final int bitHalf = (bitShift == 0) ? 0 : (1 << (bitShift - 1));
 
+        // release: smooth (squared) fade over the last part of the note
+        int rel = (int) ((long) n * p[P_RELEASE] * 60 / 10000);
+        if (rel < 110) {
+            rel = 110;
+        }
+        final int relLen = rel;
+
         int rAcc = 32768 << 8;
         final int rStep = rAcc / n;
 
+        final int done0 = progDone;
+        // tremolo depth as a shift-friendly factor (no division per sample: the 8707 CPU has no divider)
+        final int tremK = lfoDepth * 32768 / 100;
+        int env = 0;
         for (int i = 0; i < n; i++) {
-            // ---- envelope (constant in loop mode)
+            if ((i & 2047) == 0) {
+                progDone = done0 + i;
+            }
+            // ---- envelope (constant in loop mode), computed every 8 samples (control rate)
             int r = rAcc >> 8;
             rAcc -= rStep;
-            int env;
             if (loop) {
                 env = 32767;
-            } else {
+            } else if ((i & 7) == 0 || n - i <= 8) {
                 int r2 = (r * r) >> 15;
                 int r3 = (r2 * r) >> 15;
                 int shape = (r3 * (100 - decay) + 32767 * decay) / 100;
                 int rem = n - i;
-                if (rem < 110) {
-                    shape = shape * rem / 110;
+                if (rem < relLen) {
+                    int q = (int) ((long) rem * 32767 / relLen);
+                    shape = (int) (((long) shape * ((q * q) >> 15)) >> 15);
                 }
                 int att = (i < atk) ? (i * 32767 / atk) : 32767;
                 env = (shape * att) >> 15;
@@ -998,7 +1170,7 @@ public final class Synth {
             // ---- amplitude, tremolo, headroom
             s = (s * env) >> 15;
             if (lfoDest == 3) {
-                int g = 32767 - ((((lfo + 32767) >> 1) * lfoDepth) / 100);
+                int g = 32767 - ((((lfo + 32767) >> 1) * tremK) >> 15);
                 s = (s * g) >> 15;
             }
             s = (s * 26000) >> 15;
@@ -1044,5 +1216,6 @@ public final class Synth {
 
             out[i] = (short) sat(s);
         }
+        progDone = done0 + n;
     }
 }
