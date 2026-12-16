@@ -126,6 +126,10 @@ public final class SynthScreen extends FullScreen {
     private boolean noteWasVisible = true;
     private static final int NOTE_MS = 3000;
     private boolean orchestra = false;
+    // micro animations: a playhead over the waveform and a dot that beats at 85 BPM (ARM / loop)
+    private long playStart = 0;            // when the sound on screen started
+    private int loopMs = 0;                // its length
+    private boolean looping = false;
     private int volume = 80;               // ALT+I / ALT+O, the player's VolumeControl (WAV output)     // ALT+G: ARM also changes instrument now and then
     private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
     private boolean diceLock = false;      // after a recall: keys transpose the stored roll
@@ -203,6 +207,30 @@ public final class SynthScreen extends FullScreen {
                 }
             }
         }, 300, 300);
+        // animation frames, a sixteenth at 85 BPM (176 ms): only while a sound plays and no render
+        // runs, so the 8707's CPU stays free for the next sound
+        ticker.schedule(new java.util.TimerTask() {
+            public void run() {
+                long el = System.currentTimeMillis() - playStart;
+                if (!busy && playStart > 0 && loopMs > 0 && (looping || el < loopMs + 400)) {
+                    app.invokeLater(new Runnable() {
+                        public void run() {
+                            invalidate();
+                        }
+                    });
+                }
+            }
+        }, 176, 15000 / Synth.BPM);
+    }
+
+    /** Length in ms of a WAV (rate and size from its header). */
+    private static int wavMs(byte[] w) {
+        if (w == null || w.length < 44) {
+            return 0;
+        }
+        int rate = (w[24] & 255) | ((w[25] & 255) << 8) | ((w[26] & 255) << 16);
+        int n = (w.length - 44) / 2;
+        return rate > 0 ? (int) ((long) n * 1000 / rate) : 0;
     }
 
     private boolean noteVisible() {
@@ -240,6 +268,14 @@ public final class SynthScreen extends FullScreen {
         g.setColor(FG);
         int nx = w - 6 - small.getAdvance(nn);
         g.drawText(nn, nx, 3);
+        if ((genOn || hold) && playStart > 0) {
+            // a small lime dot before ARM / the note that lights on every half beat (85 BPM)
+            long el = System.currentTimeMillis() - playStart;
+            if ((el * Synth.BPM * 2 / 60000) % 2 == 0) {
+                g.setColor(LIME);
+                g.fillRect(nx - 8, 7, 4, 4);
+            }
+        }
         // clock and battery, small and grey, in the middle (only if it fits between the two)
         String st = status;
         int sw = small.getAdvance(st);
@@ -340,6 +376,18 @@ public final class SynthScreen extends FullScreen {
             g.drawText(what, PAD + bigFont.getAdvance(nt) + 8, sy + 4);
         }
         g.setFont(small);
+        if (playStart > 0 && loopMs > 0 && !busy) {
+            // playhead: a thin white line that runs over the waveform as the sound plays
+            long el = System.currentTimeMillis() - playStart;
+            if (looping) {
+                el %= loopMs;
+            }
+            if (el < loopMs) {
+                int px = (int) (el * w / loopMs);
+                g.setColor(FG);
+                g.fillRect(px, mid - half, 1, 2 * half);
+            }
+        }
         if (busy) {
             // loader: how much of the render is done
             int pc = Synth.progress();
@@ -523,6 +571,7 @@ public final class SynthScreen extends FullScreen {
     private void stopSound() {
         worker.cancel();
         audio.stop();
+        playStart = 0; // the playhead and the beat dot stop with the sound
     }
 
     /** Called from the worker thread: hand results to the UI thread. */
@@ -531,6 +580,9 @@ public final class SynthScreen extends FullScreen {
             public void run() {
                 if (newWav != null) {
                     System.arraycopy(newScope, 0, scope, 0, scope.length);
+                    playStart = System.currentTimeMillis();
+                    loopMs = wavMs(newWav);
+                    looping = hold || genOn;
                 }
                 if (noteFresh) { // the sound has started (or MIDI / TONE played it): count from now
                     noteFresh = false;

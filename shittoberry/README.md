@@ -165,3 +165,7 @@ Servono `javac` 8+ e `python3` con `numpy`.
 ### Orchestrina (ARM e ALT+G)
 
 In ARM ogni passo (accordo, nota o arpeggio) resta 2,8-4,9 s (8-14 mezzi battiti: 1, √2, √3, φ) col suo loop che si ripete, e il cambio è senza buchi (il player nuovo si prepara mentre il vecchio suona). La musica va avanti a **sezioni** (4 passi per 1, √2, √3, φ...: da 3 a 7 passi). Alla fine di ogni sezione, quando lo scarto fra due numeri primi della sequenza è multiplo di 6 (circa 4 volte su 10, mai periodico), entra un altro strumento adatto al ruolo: per accordi e PROG i pad e le tastiere (FOG, CHOIR, TAPE, ABYSS, NAVE, PULSE, E.PIANO, LOFI), per ARP i suoni corti (GLASS, BOWL, E.PIANO, LOFI, BASIC, PULSE), per le melodie BOWL, GLASS, E.PIANO, CHOIR, PULSE, BASIC. La riga di stato scrive `> NOME` quando cambia, e la riga PRESET lo segue. `ALT+G` sceglie anche lo strumento di partenza. Con un INT caricato il suono resta il tuo.
+
+### Micro animazioni
+
+Leggere, pensate per l'8707: una linea bianca (playhead) scorre sulla wave mentre il suono suona (in loop torna all'inizio), e in ARM / ALT+L un puntino lime accanto ad ARM lampeggia a ogni mezzo battito a 85 BPM. Si aggiornano ogni sedicesimo (176 ms) e solo quando non c'è un calcolo in corso, così la CPU resta libera per il suono successivo. Più il tag SAVE / LOAD (CAP / ALT).
