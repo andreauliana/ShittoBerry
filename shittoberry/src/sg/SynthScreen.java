@@ -106,7 +106,7 @@ public final class SynthScreen extends FullScreen {
         {"ALT+1-9", "LOAD INT n"},
         {"CAP+1-9", "SAVE INT n"},
         {"R", "repeat"},
-        {"WHEEL", "click: space"}
+        {"ALT+I O", "volume - / +"}
     };
     private static final int HELP_LH = 11; // line height of the bottom help
     private static final int HELP_KEY = 0xC8CDD3;   // greys for the help: keys light, labels darker
@@ -125,7 +125,8 @@ public final class SynthScreen extends FullScreen {
     private long noteShownAt = 0;          // ...then for NOTE_MS more, and the waveform is left alone
     private boolean noteWasVisible = true;
     private static final int NOTE_MS = 3000;
-    private boolean orchestra = false;     // ALT+G: ARM also changes instrument now and then
+    private boolean orchestra = false;
+    private int volume = 80;               // ALT+I / ALT+O, the player's VolumeControl (WAV output)     // ALT+G: ARM also changes instrument now and then
     private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
     private boolean diceLock = false;      // after a recall: keys transpose the stored roll
     private String flash = null;           // SAVE / LOAD feedback: a short lime sweep
@@ -1039,7 +1040,12 @@ public final class SynthScreen extends FullScreen {
 
     private String presetName(int idx) {
         int s = slotOf(idx);
-        return s < 0 ? Synth.PRESET_NAMES[Math.min(idx, Synth.PRESET_MAX)] : "INT " + (s + 1);
+        if (s < 0) {
+            return Synth.PRESET_NAMES[Math.min(idx, Synth.PRESET_MAX)];
+        }
+        int[] q = mem.peek(s);
+        // INT n plus the built-in sound it is closest to, so the slot says what it is
+        return "INT " + (s + 1) + (q == null ? "" : " " + Synth.PRESET_NAMES[Synth.nearestPreset(q)]);
     }
 
     // PLAY as one simple row; PROG rolls new chords on every key
@@ -1267,6 +1273,12 @@ public final class SynthScreen extends FullScreen {
             case 'r': // R = repeat: plays the last note again (top row, far from B / N)
                 trigger();
                 return true;
+            case '-': // ALT+I: volume down
+            case '+': // ALT+O: volume up
+                volume = Math.max(0, Math.min(100, volume + (key == '+' ? 10 : -10)));
+                audio.volume(volume);
+                msg = "VOLUME " + volume + "%";
+                break;
             case 'i':
                 diceLock = false;
                 preset = 0;

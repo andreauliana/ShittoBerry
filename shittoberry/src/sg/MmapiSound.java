@@ -12,6 +12,26 @@ import javax.microedition.media.control.VolumeControl;
 public final class MmapiSound extends Sound {
 
     private Player player;
+    private int level = 80;
+
+    public void volume(int v) {
+        level = v;
+        setLevel(player, v);
+    }
+
+    private static void setLevel(Player pl, int v) {
+        if (pl == null) {
+            return;
+        }
+        try {
+            VolumeControl vc = (VolumeControl) pl.getControl("VolumeControl");
+            if (vc != null) {
+                vc.setLevel(v);
+            }
+        } catch (Throwable t) {
+            // volume control is optional
+        }
+    }
 
     public String name() {
         return "WAV";
@@ -26,12 +46,12 @@ public final class MmapiSound extends Sound {
         // no silence between two ARM steps (realize + prefetch can take a while on the 8707)
         Player next = null;
         try {
-            next = ready(wav, loop);
+            next = ready(wav, loop, level);
         } catch (Exception e) {
             // some phones prefetch only one player at a time: free the old one and try again
             close(next);
             stop();
-            next = ready(wav, loop);
+            next = ready(wav, loop, level);
         }
         Player old = player;
         player = next;
@@ -44,19 +64,12 @@ public final class MmapiSound extends Sound {
         }
     }
 
-    private static Player ready(byte[] wav, boolean loop) throws Exception {
+    private static Player ready(byte[] wav, boolean loop, int level) throws Exception {
         Player pl = Manager.createPlayer(new ByteArrayInputStream(wav), "audio/x-wav");
         try {
             pl.realize();
             pl.prefetch();
-            try {
-                VolumeControl vc = (VolumeControl) pl.getControl("VolumeControl");
-                if (vc != null) {
-                    vc.setLevel(100);
-                }
-            } catch (Throwable t) {
-                // volume control is optional
-            }
+            setLevel(pl, level);
             if (loop) {
                 pl.setLoopCount(-1);
             }
