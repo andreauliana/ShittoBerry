@@ -856,7 +856,11 @@ public final class SynthScreen extends FullScreen {
                     int ms = (int) ((long) Synth.totalSamples(q, true) * 1000 / Synth.RATE);
                     int half = 30000 / Synth.BPM;
                     int halves = Math.max((ms + half - 1) / half, count == 0 ? 4 : walk.holdHalves());
-                    endAt = System.currentTimeMillis() + halves * half;
+                    // keep counting from the previous change while on time, so the changes stay on one
+                    // 85 BPM grid (the time a player takes to start is not added up step after step)
+                    long now = System.currentTimeMillis();
+                    long start = (endAt != 0 && now - endAt < half) ? endAt : now;
+                    endAt = start + halves * half;
                     count++;
                     publish(out, sc, err != null ? "ARM ERR " + err
                             : "ARM " + count + " " + Synth.noteName(note)

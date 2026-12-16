@@ -463,9 +463,17 @@ public final class Synth {
                 ms = MAX_VOICE_MS / cost;
             }
         }
-        if (mode == PLAY_PROG) {
-            // progressions sit on the BPM grid (half beats), so a sampled loop is in time;
-            // this is the base length, each chord stretches it (see progLens)
+        if (mode == PLAY_CHORD) {
+            // on the grid too (whole half beats at 85 BPM, nearest one that keeps the cap):
+            // a looped chord repeats in time, in ARM and when sampled
+            int h = halves(ms);
+            while (h > 1 && h * 30000 / BPM * chordVoices(p) > MAX_VOICE_MS) {
+                h--;
+            }
+            ms = h * 30000 / BPM;
+        } else if (mode != PLAY_ARP && mode != PLAY_ARP_RND) {
+            // NOTE and PROG sit on the BPM grid (half beats), so a sampled loop is in time;
+            // for PROG this is the base length, each chord stretches it (see progLens)
             ms = halves(ms) * 30000 / BPM;
         }
         return ms;
