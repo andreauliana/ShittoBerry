@@ -102,10 +102,10 @@ public final class SynthScreen extends FullScreen {
     // functions on ALT, kept apart in their own column and colour
     private static final String[][] KEYS_RIGHT = {
         {"ALT+G", "gen: auto idea"},
-        {"ALT+L", "loop same"},
+        {"ALT+L", "loop to sample"},
         {"ALT+1-9", "LOAD INT n"},
         {"CAP+1-9", "SAVE INT n"},
-        {"R", "repeat"},
+        {"R", "play again"},
         {"ALT+I O", "volume - / +"}
     };
     private static final int HELP_LH = 11; // line height of the bottom help
