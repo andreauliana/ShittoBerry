@@ -802,20 +802,20 @@ public final class SynthScreen extends FullScreen {
                             // chord by chord: the walk IS the progression (diatonic, in the walk's key).
                             // PROG gives each chord a colour (sus, add9, 6...), CHORD keeps it plain.
                             int d = walk.degree(q);
-                            if (d == lastDeg) {
-                                d += 3; // never the same chord twice: up a fourth, the strongest move
+                            // never the same chord twice (up a fourth, the strongest move) and never a
+                            // diminished one (a third up instead); a few tries at most
+                            int size = Synth.scaleSize(q);
+                            d %= size;
+                            for (int t = 0; t < size && (d == lastDeg || Synth.diminished(q, d)); t++) {
+                                d = (d + (d == lastDeg ? 3 : 2)) % size;
                             }
-                            if (Synth.diminished(q, d)) {
-                                d += 2; // a third up instead of a diminished chord
-                            }
-                            d %= Synth.scaleSize(q);
                             lastDeg = d;
                             q[Synth.P_DEG] = 7 + d;
                             q[Synth.P_PLAY] = Synth.PLAY_CHORD;
                             q[Synth.P_SHAPE] = (mode == Synth.PLAY_PROG) ? Synth.shapeOf(q[Synth.P_VOICE], walk.roll(1000)) : 0;
-                            // a short seamless loop: about 2 s of work on the 8707 whatever the voices,
-                            // so the next chord is ready soon (it keeps sounding until then)
-                            int maxMs = 2000 / Synth.chordVoices(q);
+                            // a seamless loop of about 2 s of work on the 8707 whatever the voices (at the
+                            // fast 8 kHz rate that is about 4 voice-seconds), ready well before the step ends
+                            int maxMs = 4000 / Synth.chordVoices(q);
                             q[Synth.P_LENGTH] = Math.max(1, Math.min(q[Synth.P_LENGTH], (maxMs - 100) / 40));
                             renderF = walk.key();
                             chordTxt = Synth.chordName(q, d, q[Synth.P_SHAPE]);
@@ -850,10 +850,12 @@ public final class SynthScreen extends FullScreen {
                         audio.play(Synth.noteOf(renderF), q, true, out);
                         err = audio.error();
                     }
-                    // each step lasts a whole number of half beats at BPM (at least one pass of the loop)
+                    // each step holds a few bars (sqrt2 / sqrt3 / phi long, the loop repeating), at least
+                    // one pass of the loop, on the half-beat grid; the first, the root alone, is shorter
                     int ms = (int) ((long) Synth.totalSamples(q, true) * 1000 / Synth.RATE);
                     int half = 30000 / Synth.BPM;
-                    endAt = System.currentTimeMillis() + ((ms + half - 1) / half) * half;
+                    int halves = Math.max((ms + half - 1) / half, count == 0 ? 4 : walk.holdHalves());
+                    endAt = System.currentTimeMillis() + halves * half;
                     count++;
                     publish(out, sc, err != null ? "ARM ERR " + err
                             : "ARM " + count + " " + Synth.noteName(note)

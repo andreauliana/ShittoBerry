@@ -22,13 +22,35 @@ public final class MmapiSound extends Sound {
     }
 
     public void play(int note, int[] p, boolean loop, byte[] wav) throws Exception {
-        stop();
+        // the next player is made ready while the old one still sounds, then they swap at once:
+        // no silence between two ARM steps (realize + prefetch can take a while on the 8707)
+        Player next = null;
         try {
-            player = Manager.createPlayer(new ByteArrayInputStream(wav), "audio/x-wav");
-            player.realize();
-            player.prefetch();
+            next = ready(wav, loop);
+        } catch (Exception e) {
+            // some phones prefetch only one player at a time: free the old one and try again
+            close(next);
+            stop();
+            next = ready(wav, loop);
+        }
+        Player old = player;
+        player = next;
+        close(old);
+        try {
+            next.start();
+        } catch (Exception e) {
+            stop();
+            throw e;
+        }
+    }
+
+    private static Player ready(byte[] wav, boolean loop) throws Exception {
+        Player pl = Manager.createPlayer(new ByteArrayInputStream(wav), "audio/x-wav");
+        try {
+            pl.realize();
+            pl.prefetch();
             try {
-                VolumeControl vc = (VolumeControl) player.getControl("VolumeControl");
+                VolumeControl vc = (VolumeControl) pl.getControl("VolumeControl");
                 if (vc != null) {
                     vc.setLevel(100);
                 }
@@ -36,29 +58,34 @@ public final class MmapiSound extends Sound {
                 // volume control is optional
             }
             if (loop) {
-                player.setLoopCount(-1);
+                pl.setLoopCount(-1);
             }
-            player.start();
+            return pl;
         } catch (Exception e) {
-            stop();
+            close(pl);
             throw e;
         }
     }
 
-    public void stop() {
-        if (player != null) {
-            try {
-                player.stop();
-            } catch (Throwable t) {
-                // ignore
-            }
-            try {
-                player.close();
-            } catch (Throwable t) {
-                // ignore
-            }
-            player = null;
+    private static void close(Player pl) {
+        if (pl == null) {
+            return;
         }
+        try {
+            pl.stop();
+        } catch (Throwable t) {
+            // ignore
+        }
+        try {
+            pl.close();
+        } catch (Throwable t) {
+            // ignore
+        }
+    }
+
+    public void stop() {
+        close(player);
+        player = null;
     }
 
     public String info() {

@@ -146,6 +146,18 @@ public final class Gen {
         move = move + " len x" + a + " cut x" + c;
     }
 
+    /**
+     * How long the next ARM step holds, in half beats: 8 (two bars of 2/4... one bar of 4/4)
+     * stretched by 1, sqrt2, sqrt3 or phi, so 8 to 14 half beats (2.8 to 4.9 s at 85 BPM).
+     * The step's loop repeats until then.
+     */
+    public int holdHalves() {
+        int k = pick(HOLD_W);
+        return (8 * FORM[k] + 5000) / 10000;
+    }
+
+    private static final int[] HOLD_W = {5, 5, 4, 5, 0, 0, 0};
+
     /** Steps in the next section of the orchestrina: 4 x (1, sqrt2, sqrt3, phi, 1/sqrt2...), at least 3. */
     public int section() {
         int n = (4 * FORM[pick(FORM_W)] + 5000) / 10000;
