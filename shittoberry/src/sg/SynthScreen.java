@@ -181,8 +181,7 @@ public final class SynthScreen extends FullScreen {
             battery = null;
         }
         try {
-            light = (Runnable) Class.forName("sg.Light").newInstance(); // keeps the screen lit, if built in
-            light.run();
+            light = (Runnable) Class.forName("sg.Light").newInstance(); // keeps the screen lit while playing
         } catch (Throwable t) {
             light = null;
         }
@@ -192,8 +191,8 @@ public final class SynthScreen extends FullScreen {
         // and the clock / battery every 6 s if they changed
         ticker.schedule(new java.util.TimerTask() {
             public void run() {
-                if (light != null && ticks % 10 == 0) {
-                    light.run(); // every 3 s: the screen never goes dark while the app is open
+                if (light != null && ticks % 10 == 0 && playing()) {
+                    light.run(); // every 3 s while it plays: in STOP the phone's own timeout applies
                 }
                 if (++ticks % 20 == 0) {
                     String st = readStatus();
@@ -231,6 +230,14 @@ public final class SynthScreen extends FullScreen {
                 }
             }
         }, 176, 15000 / Synth.BPM);
+    }
+
+    /** Sound going on (or being computed): ARM, a loop, or a sound that has not ended yet. */
+    private boolean playing() {
+        if (busy || genOn || hold) {
+            return true;
+        }
+        return playStart > 0 && System.currentTimeMillis() - playStart < loopMs + 1000;
     }
 
     /** Length in ms of a WAV (rate and size from its header). */
