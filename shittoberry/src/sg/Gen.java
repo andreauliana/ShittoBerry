@@ -13,7 +13,8 @@ import java.util.Random;
  *   long each event lasts (always whole half beats at 85 BPM), and move the filter and the
  *   space by those proportions, so the carpet breathes without a regular pattern.
  * - Tuning is the sound's own (the preset's); the walk does not change it (simpler, never odd).
- * Rarely (about 1 in 12) the key moves by a fifth or a fourth, counted in equal-tempered semitones
+ * Now and then the key moves by a fifth or a fourth: when the gap to the next prime of the walk is
+ * large (about 2.5 x ln p, some 1 in 16 steps, never periodic), counted in equal-tempered semitones
  * from the pressed key (so an endless run never drifts out of tune). The walk never leaves
  * the pressed key +- 1 octave, and the key stays within a tritone (sqrt2) of it. Pure Java and integer only; also used by the desktop test.
  */
@@ -35,6 +36,8 @@ public final class Gen {
     private int f;            // current note, frequency x100
     private int deg;          // scale degree of f in the current key
     private String move = "start";
+    private int prime;        // the prime of this step: the walk climbs the endless list of primes
+    private int gap;          // distance to the previous prime (1, 2, 2, 4, 2, 4, 2, 4, 6, 2, 6...)
     private final int[] recent = new int[3]; // last notes: the walk avoids going straight back
 
     public Gen(int keyF100, long seed) {
@@ -42,6 +45,45 @@ public final class Gen {
         home = Synth.clampF(keyF100);
         key = home;
         f = home;
+        prime = nextPrime(2 + (int) ((seed >>> 1) % 997)); // each walk enters the list somewhere else
+    }
+
+    /** The first prime above n (trial division: a few dozen steps, nothing for the CPU). */
+    private static int nextPrime(int n) {
+        int x = n + 1;
+        while (!isPrime(x)) {
+            x++;
+        }
+        return x;
+    }
+
+    private static boolean isPrime(int x) {
+        if (x < 2) {
+            return false;
+        }
+        if (x % 2 == 0) {
+            return x == 2;
+        }
+        for (int d = 3; d <= x / d; d += 2) {
+            if (x % d == 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Gap between the last two primes of the walk: the orchestrina changes instrument on multiples of 6. */
+    public int primeGap() {
+        return gap;
+    }
+
+    /** About 2.5 x ln(p): a prime gap this big (some 1 in 16, never periodic) moves the key. */
+    private static int bigGap(int p) {
+        int bits = 0;
+        while ((p >>> bits) > 1) {
+            bits++;
+        }
+        return (bits * 693 * 5 + 1999) / 2000; // log2(p) x 0.693 = ln(p), x 2.5
     }
 
     /** Frequency x100 of the current note. */
@@ -125,7 +167,11 @@ public final class Gen {
         recent[0] = prev;
         f = nf;
         move = (down ? "/ " : "x ") + NOTE_TEXT[k];
-        if (dice(12) == 0) {
+        // the next prime: its gap, not a dice, decides when the key moves (irregular, never periodic)
+        int np = nextPrime(prime);
+        gap = np - prime;
+        prime = np;
+        if (gap >= bigGap(prime)) {
             // modulation, but only to a close key: a fifth up or down
             // counted in whole semitones from the pressed key, so even after thousands of
             // modulations the key stays exactly on the tuning grid (no comma drift)

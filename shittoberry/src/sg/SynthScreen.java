@@ -775,9 +775,9 @@ public final class SynthScreen extends FullScreen {
                 while (current(g)) {
                     if (orchestra && count > 0 && --sectionLeft <= 0) {
                         // orchestrina: at the end of a section (sqrt2 / sqrt3 / phi long) another
-                        // instrument takes over, with a chance of 1/phi (62%); presets of the same role only
+                        // instrument takes over when the walk's prime gap is a multiple of 6; same role only
                         sectionLeft = walk.section();
-                        if (walk.roll(1000) < 618 && slotOf(preset) < 0) {
+                        if (walk.primeGap() % 6 == 0 && slotOf(preset) < 0) {
                             int nx = Synth.ensemble(p, preset, walk.roll(997));
                             if (nx >= 0) {
                                 preset = nx;
