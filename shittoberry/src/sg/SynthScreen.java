@@ -144,6 +144,7 @@ public final class SynthScreen extends FullScreen {
     private String msg = "PLAY: keys A-L, sharps W E T Y U O P";
     private int lastWheelTime = -1;
     private volatile String status = "";  // top bar centre: clock and battery, e.g. "20:14  87%"
+    private Runnable light;                // sg.Light if the build has it: backlight stays on
     private Object battery;                // sg.Battery if the build has it (no signature needed)
     private int ticks;
 
@@ -179,12 +180,21 @@ public final class SynthScreen extends FullScreen {
         } catch (Throwable t) {
             battery = null;
         }
+        try {
+            light = (Runnable) Class.forName("sg.Light").newInstance(); // keeps the screen lit, if built in
+            light.run();
+        } catch (Throwable t) {
+            light = null;
+        }
         status = readStatus();
         worker.start();
         // repaints the loader while a render runs (the worker thread is busy computing),
         // and the clock / battery every 6 s if they changed
         ticker.schedule(new java.util.TimerTask() {
             public void run() {
+                if (light != null && ticks % 10 == 0) {
+                    light.run(); // every 3 s: the screen never goes dark while the app is open
+                }
                 if (++ticks % 20 == 0) {
                     String st = readStatus();
                     if (!st.equals(status)) {
