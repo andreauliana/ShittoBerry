@@ -30,7 +30,7 @@ public class TonesDemo {
                         int[] p = Synth.defaults();
                         Synth.loadPreset(p, pr);
                         p[Synth.P_PLAY] = mode;
-                        p[Synth.P_PROG] = (pr + note) % Synth.PROG_NAMES.length;
+                        p[Synth.P_SEED] = (pr * 31 + note * 7) % 10000;
                         p[Synth.P_VOICE] = (pr + mode) % Synth.VOICE_NAMES.length;
                         p[Synth.P_TUNE] = (pr + loop) % Synth.TUNE_NAMES.length;
                         boolean l = loop == 1;

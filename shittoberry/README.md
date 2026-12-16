@@ -34,6 +34,8 @@ Se anche con 4.1.0 compare lo stesso errore, usa `build.bat lite` (niente MMAPI,
 
 L'app non deve usare API che richiedono la firma RIM (i server di firma non esistono più). Su OS 4.1 `net.rim.device.api.system.Display` la richiede (chiave RRT): si usano `getWidth()`/`getHeight()` dello schermo. Per controllare una nuova API: `sign-test.bat` (un `.cod` di prova per API, `NEEDS SIGNATURE` se rapc scrive il `.csl`).
 
+Barra in alto: al centro, in piccolo, ora (HH:MM) e batteria. La batteria usa `DeviceInfo.getBatteryLevel()`: `build.bat` prova prima `test/sign/P13_Battery.java` e la include solo se rapc non chiede la firma, altrimenti scrive `Battery: needs a signature` e resta solo l'ora. A destra resta l'area che risponde ai tasti (uscita, ottava, nota).
+
 ## Uscite audio
 
 | Nome | API | Suono |
@@ -65,10 +67,14 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 | `B` / `N` | Valore -/+ (passo 5, ENGINE passo 1) |
 | Wheel (rotazione) | Valore ±1 |
 | Wheel (click) | SPACE a tre passi: 5% aria → 50% ambient → 95% estremo, e risuona |
-| `Invio` | Rigioca l'ultima nota |
-| `Spazio` | HOLD: suono in loop, per campionare toni lunghi |
+| `Invio` | Preset successivo (poi i tuoi INT 1-9) |
+| `R` | Repeat: rigioca l'ultima nota (`M` non fa nulla: è troppo vicino a B/N) |
+| `Spazio` | ARM: va avanti da solo dall'ultima nota |
+| `ALT+G` | GEN: guarda il suono attuale e avvia un'idea generativa adatta (con ARM) |
+| `ALT+L` | Loop dello stesso suono, per campionare toni lunghi |
 | `Q` | Stop |
-| `R` | Preset casuale |
+| `ALT+1..9` | LOAD di INT n (menu secondario = carica) |
+| `CAP+W E R S D F Z X C` | SAVE in INT 1..9 (sovrascrive; CAP anche premuto e rilasciato prima) |
 | `I` | Reset parametri |
 | `DEL` | Cambia uscita audio: WAV → MIDI → TONE |
 | `ALT+P` | Probe: RAM, uscite audio, tempi di render |
@@ -76,23 +82,30 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 
 Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato decisivo**: mandameli dopo la prima prova.
 
-## Come si usa (v1.4)
+## Come si usa (v1.6)
 
-1. **Anteprima**: scegli il preset dalla prima riga della lista (PRESET, con `B`/`N` o la rotella) o con `M`, premi un tasto nota. Compare la barra `RENDER n%`, poi senti l'accordo o la progressione nella tonalità del tasto (C = Do, G = Sol). `ENTER` lo risuona subito senza ricalcolo.
-2. **Dadi**: con PLAY su `DICE` ogni tasto tira una progressione nuova di 4 accordi (la riga di stato la scrive, es. `DICE I-VI-IV-VII`); `ENTER` ripete la stessa.
-3. **GEN** (`ALT+G`, il tasto `/`): va avanti da solo, nota dopo nota (o accordo dopo accordo) con il modo scelto in PLAY, finché non premi `Q` o di nuovo `ALT+G`. Ogni passo suona come loop continuo finché il successivo non è pronto, quindi non ci sono silenzi anche se il calcolo è lento; i cambi cadono sui mezzi battiti a 85 BPM. Evita di tornare sulle ultime 3 note (meno del 2% di ritorni nei test).
+1. **Anteprima**: scegli il preset dalla prima riga della lista (PRESET, con `B`/`N` o la rotella) o con `ENTER` (preset successivo), premi un tasto nota. Compare la barra `RENDER n%`, poi senti l'accordo o la progressione nella tonalità del tasto (C = Do, G = Sol). `R` lo risuona subito senza ricalcolo.
+2. **PROG**: ogni tasto tira una progressione nuova di 2-4 accordi, mai una formula fissa; la riga di stato la scrive con i numeri romani (minuscolo = minore), es. `i7-VIadd9-iv7-VII7`. `R` ripete la stessa.
+3. **ARM** (`SPACE`): va avanti da solo dall'ultima nota suonata (la root), nota dopo nota, accordo dopo accordo o progressione dopo progressione secondo PLAY, con le regole nascoste di GEN, finché non premi `Q` o di nuovo `SPACE`. Mentre è armato, un tasto nota cambia la root e riparte con una passeggiata nuova. Parte subito con la root da sola (~0,9 s di calcolo sull'8707), poi va accordo dopo accordo: la passeggiata stessa è la progressione (in PROG ogni accordo ha un colore, in CHORD resta semplice, mai due uguali di fila, niente diminuiti). Ogni accordo è un loop corto che costa ~2 s di calcolo, quindi cambia circa ogni 2-2,5 s e intanto il precedente continua a suonare. `ALT+L` invece ripete in loop lo stesso suono, per campionarlo.
+4. **GEN** (`ALT+G`): guarda lo strumento che hai adesso e sceglie un'idea, poi la fa partire con ARM. Suoni lenti (attacco o release lunghi, SINE/SUPER) → più spesso PAD (accordi ricchi a 4-5 voci, coda lunga, più spazio); suoni corti (SQUARE/TRI, attacco rapido) → più spesso ARP; altrimenti CHORDS o MELODY (note singole). È un tiro di dadi pesato, quindi lo stesso suono può avere un'altra idea la volta dopo. Cambia PLAY, VOICES, LENGTH, RELEASE e SPACE, e li vedi nella lista. SPACE o Q fermano. Ogni passo suona come loop continuo finché il successivo non è pronto, quindi non ci sono silenzi anche se il calcolo è lento; i cambi cadono sui mezzi battiti a 85 BPM. Evita di tornare sulle ultime 3 note (meno del 2% di ritorni nei test).
 4. **Rotella**: gira = cambia il valore selezionato; click = SPACE a tre passi, 5% (aria) → 50% (ambient) → 95% (estremo), e risuona.
 
-In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `M` preset, `SPACE` loop, `Q` stop), a destra a parte le funzioni con ALT (`ALT+G` gen, `ALT+1-9` memoria, `Q` poi `ALT+n` salva sopra, click della rotella = SPACE ambient). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `ENTER` risuona, `R` suono casuale, `I` init, `DEL` uscita audio, `ESC` esce.
+In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` arm, `Q` stop), a destra le funzioni a parte (`ALT+G` gen, `ALT+L` loop dello stesso suono, `ALT+1-9` carica INT 1-9, `CAP+1-9` salva, `R` risuona, click della rotella = SPACE). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `R` risuona, `I` init, `DEL` uscita audio, `ESC` esce.
+
+La lista ha due parti: prima il **timbro**, poi il **motore** che compone dalla nota che premi.
 
 | Gruppo | Parametri |
 |---|---|
-| SOUND | ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TIMBRE, COLOR |
-| SHAPE | ATTACK, DECAY, RELEASE (coda lenta), LENGTH, CUTOFF |
-| HARMONY | PLAY (`NOTE` `CHORD` `PROG` `ARP` `ARP RND`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), PROG (`I-VI` `I-IV` `I-VII-VI` `II-V-I` `DICE`), VOICE (`TRIAD` 3, `7TH` 4, `9TH` 5 strette, `SOUL` 5 aperte: 1-5-7-9-3), STEP |
-| FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), DRIVE, CRUSH, LFO RATE / DEPTH (movimento lento del filtro) |
+| SOUND | PRESET (solo timbro, + i tuoi INT 1-9), ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TONE (0 puro, 100 ricco/nasale), ATTACK, LENGTH, RELEASE, CUTOFF |
+| FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), CHORUS (`OFF`, `CHORUS` anni 80 in mono: copia ritardata 8-16 ms a 0,6 Hz sommata al suono; `VIBRATO`: 5,5 Hz), DRIVE, CRUSH, LFO RATE / DEPTH |
+| COMPOSE (nomi in verde) | PLAY (`NOTE` `CHORD` `PROG` `ARP`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5) |
 
-BITS e LFO DEST non sono più nella lista (restano nei preset). 
+**I preset sono solo timbro**: motore, tono, inviluppo, filtro, effetti (e il colore d'accordatura nascosto). Non toccano PLAY, SCALE, VOICES né gli accordi: scegli tu armonia e modo, il preset cambia solo il suono. 12 preset, uno per carattere: INIT, FOG PAD, CHOIR, TAPE DRIFT, DARK, CATHEDRAL, BOWL (pad, ambient, cinema), FM PIANO, PWM PAD (soul / retro), LOFI KEYS, RUST (urban / industrial), GLASS ARP (arp). Ispirati a synth digitali e analogici fine anni '80 (phase distortion, workstation, additivi, poly analogici) e a pad su nastro anni '90. Alcuni usano motori "vintage" nascosti (FM, BELL, WTAB, ORGAN, PLUCK, SAW): la riga ENGINE ne mostra il nome, e con `B`/`N` torni ai quattro motori semplici. Ogni render viene portato a un livello pieno (picco circa -1,5 dB, al massimo 4x), così i pad scuri escono forti come quelli brillanti. Gli INT 1-9 invece sono istantanee complete: ricaricano anche armonia e modo.
+
+BITS, LFO DEST, DECAY, COLOR (ora legato a TONE) e STEP non sono più nella lista (restano nei preset). `B`/`N` girano in tondo sulle liste (PRESET, PLAY, ENGINE, SCALE, VOICES): dopo l'ultimo valore torna il primo. Sulle barre 0-100 si fermano agli estremi, per non saltare da 100 a 0.
+
+- **PROG generativa e modale**: parte sempre da I (il tasto premuto). Il basso degli accordi si muove ai dadi, con pesi primi: per quarte (13) e terze sotto (11) più spesso, quinte (7), gradi vicini (5), terze sopra (3). L'accordo tipico del modo esce di più (MINOR VI, DORIAN IV, LYDIAN II), niente accordi diminuiti, niente avanti-indietro, l'ultimo accordo non è I (il loop ci torna da solo). Ogni accordo dopo il primo prende un colore (sus2/sus4, add9, 6, 7sus4, 6/9) e una durata propria: la base allungata o accorciata per √2, φ, 1/√2, 1/φ, sempre in mezzi battiti a 85 BPM.
+- **ARP**: suona le note dell'accordo (3, 4 o 5 secondo VOICES) su e giù, a sedicesimi di 85 BPM, nello stesso registro di CHORD. Ogni nota dell'accordo si calcola una volta sola: primo tasto ~1,5 s invece di ~4 s.
 
 - **Piccola orchestra**: ogni voce è stonata di pochi cent e parte qualche millisecondo dopo l'altra (strum di 0-23 ms), come mani sulla tastiera. Nelle progressioni ogni accordo finisce esattamente dove comincia il successivo, anche con RELEASE lungo: le voci non si accavallano.
 
@@ -106,20 +119,21 @@ BITS e LFO DEST non sono più nella lista (restano nei preset).
 Ogni suono va calcolato prima di partire (circa 63 ms ogni 1000 campioni-voce sull'8707). Per questo:
 - **Cache per tasto**: un tasto già suonato con gli stessi parametri riparte subito (`ready (no wait)`).
 - **Precalcolo nei tempi morti**: dopo ogni tasto, mentre suona e mentre aspetti, il telefono calcola le 12 note vicine (prima le più vicine). Se premi un tasto mentre lavora, il precalcolo si ferma subito e il tuo tasto passa avanti. Massimo 1,5 MB di cache.
-- Stima del primo tasto con il suono INIT: NOTE ~0,7 s, CHORD 3 voci ~2 s, CHORD 5 voci ~3,5 s, DICE ~4-8 s (`test/CpuDemo`). DICE non si precalcola perché ogni tasto è un tiro nuovo.
+- Stima del primo tasto con il suono INIT: NOTE ~0,7 s, CHORD 3 voci ~2 s, CHORD 5 voci ~3,5 s, PROG ~4-8 s (`test/CpuDemo`). PROG non si precalcola perché ogni tasto è un tiro nuovo.
 
 - **Limiti per CPU e RAM**: un evento (accordo o progressione) non può costare più di 20 voci-secondo; se LENGTH × voci × accordi supera il limite, LENGTH si accorcia da solo (la riga LENGTH mostra la durata vera). Caso peggiore ~25 s di calcolo, WAV più grande ~260 KB; la cache lascia sempre almeno 1 MB di memoria libera.
 
-### Memoria (ALT+1..9)
+### I tuoi suoni: INT 1-9 (internal memory)
 
 Nove posti, salvati sul telefono (RecordStore MIDP, niente firma; `sign-test.bat` lo controlla con `P12_RecordStore`).
-- `ALT+1..9` su un posto **vuoto** salva il suono attuale: tutti i parametri, la nota, il tiro di DICE e, se GEN è acceso, il seme della passeggiata.
-- Su un posto **pieno** lo risuona. Poi i tasti nota **trasportano** quel tiro in un'altra tonalità invece di tirarne uno nuovo (anche GEN rifà la stessa passeggiata dalla nuova root). `Q` libera.
-- `Q` e poi `ALT+n`: salva sopra un posto pieno.
+- **SAVE**: `CAP` + il tasto del numero (W E R S D F Z X C = 1..9) salva il suono attuale in INT n, sempre, sopra quello che c'era (la riga di stato scrive `SAVED INT n`). Salva tutti i parametri, la nota, il tiro di PROG e, se ARM è acceso, la passeggiata.
+- Appena premi CAP compare a destra della riga di stato un tag `SAVE` vuoto (con ALT un tag `LOAD`), che aspetta il numero. Su SAVE e LOAD poi il tag si riempie per meno di un secondo: `SAVE` / `LOAD` a destra della riga di stato (al posto di SOUND / FX / COMPOSE).
+- **LOAD**: `ALT+1..9` carica INT n e lo suona subito; poi i tasti nota lo suonano in altre tonalità.
+- I posti pieni compaiono anche in fondo alla riga PRESET (`ENTER` o `B`/`N`). In PROG i tasti **trasportano** gli stessi accordi invece di tirarne di nuovi; `Q` libera.
 
 ### La nota root
 
-Il tasto che premi è sempre la root (la tonica, grado I): `G` = tonalità di Sol nella scala scelta (es. Sol minore), `A` = La. `Z`/`X` cambiano solo l'ottava. In CHORD l'accordo è quello del grado I; in PROG e DICE il primo accordo è I e gli altri sono gradi della stessa scala (es. in La minore `I-VI` = Am → F). In GEN la passeggiata parte dalla root e resta entro un'ottava; la riga di stato mostra il grado di ogni passo (`GEN 5 F3 VI`), utile per studiare.
+Il tasto che premi è sempre la root (la tonica, grado I): `G` = tonalità di Sol nella scala scelta (es. Sol minore), `A` = La. `Z`/`X` cambiano solo l'ottava. In CHORD l'accordo è quello del grado I; in PROG il primo accordo è I e gli altri sono gradi della stessa scala (es. in La minore `i-VI` = Am → F). In GEN la passeggiata parte dalla root e resta entro un'ottava, e la tonalità degli accordi non si allontana più di un tritono (√2) dal tasto premuto, così non sale; la riga di stato mostra il grado di ogni passo (`GEN 5 F3 VI`), utile per studiare.
 
 ### La logica nascosta di GEN
 
@@ -146,3 +160,7 @@ Servono `javac` 8+ e `python3` con `numpy`.
 - v1.1: parametro BITS (16/14/12/10/8 bit), i preset R* partono a 12 bit
 - Render e avvio del Player su un thread separato: la tastiera non si blocca più durante i suoni lunghi; se premi più note durante un render vince l'ultima, `Q` annulla anche il render in corso
 - Rotella: gestita con `trackwheelRoll`/`trackwheelClick` (le sole API presenti su BBOS 4.1) oltre a `navigationMovement`/`navigationClick` (4.2+)
+
+### Orchestrina (ARM e ALT+G)
+
+In ARM la musica va avanti a **sezioni** (4 passi per 1, √2, √3, φ...: da 3 a 7 passi). Alla fine di ogni sezione, con probabilità 1/φ (62%), entra un altro strumento adatto al ruolo: per accordi e PROG i pad e le tastiere (FOG PAD, CHOIR, TAPE DRIFT, DARK, CATHEDRAL, PWM PAD, FM PIANO, LOFI KEYS), per ARP i suoni corti (GLASS ARP, BOWL, FM PIANO, LOFI KEYS, INIT, PWM PAD), per le melodie BOWL, GLASS ARP, FM PIANO, CHOIR, PWM PAD, INIT. La riga di stato scrive `> NOME` quando cambia, e la riga PRESET lo segue. `ALT+G` sceglie anche lo strumento di partenza. Con un INT caricato il suono resta il tuo.

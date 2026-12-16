@@ -30,8 +30,16 @@ goto build
 set SRC=%SRC% src\sg\Tones.java src\sg\AlertSound.java
 echo Build: LITE (MIDI + TONE, no MMAPI)
 :build
+rem battery level in the top bar: only if DeviceInfo needs no signature (rapc writes no .csl)
+set BAT=
+for %%x in (cod csl cso jar jad debug log) do if exist P13_Battery.%%x del P13_Battery.%%x
+"%JDE%\bin\rapc.exe" import="%JDE%\lib\net_rim_api.jar" codename=P13_Battery ShittoBerry.rapc test\sign\P13_Battery.java > P13_Battery.log 2>&1
+if exist P13_Battery.cod if not exist P13_Battery.csl set BAT=src\sg\Battery.java
+for %%x in (cod csl cso jar jad debug log) do if exist P13_Battery.%%x del P13_Battery.%%x
+if defined BAT echo Battery: ok, shown in the top bar
+if not defined BAT echo Battery: needs a signature on this JDE, top bar shows the clock only
 if exist ShittoBerry.cod del ShittoBerry.cod
-"%JDE%\bin\rapc.exe" import="%JDE%\lib\net_rim_api.jar" codename=ShittoBerry ShittoBerry.rapc %SRC%
+"%JDE%\bin\rapc.exe" import="%JDE%\lib\net_rim_api.jar" codename=ShittoBerry ShittoBerry.rapc %SRC% %BAT%
 if errorlevel 1 goto fail
 echo.
 echo OK: ShittoBerry.cod (built with "%JDE%")
