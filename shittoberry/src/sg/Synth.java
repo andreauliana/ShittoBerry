@@ -1365,7 +1365,32 @@ public final class Synth {
                 // keep every chord tone close to the key note: smooth voice leading between chords
                 st = wrap(semi(scale, d + voicing[k]), 4);
             }
-            out[k] = freq ? tuned(base, st, tune) : st;
+            out[k] = st;
+        }
+        if (open) {
+            // the open 5-voice chord spans up to a tenth and a half: move it by whole octaves so it
+            // sits around the key like the 3 and 4 voice chords (average 3 semitones above the key),
+            // otherwise VOICES 5 sounds an octave higher than the key you pressed
+            int sum = 0;
+            for (int k = 0; k < out.length; k++) {
+                sum += out[k];
+            }
+            int n = out.length;
+            int sh = 0;
+            while (sum + sh * n > 9 * n) {
+                sh -= 12;
+            }
+            while (sum + sh * n <= -3 * n) {
+                sh += 12;
+            }
+            for (int k = 0; k < n; k++) {
+                out[k] += sh;
+            }
+        }
+        if (freq) {
+            for (int k = 0; k < out.length; k++) {
+                out[k] = tuned(base, out[k], tune);
+            }
         }
         return out;
     }
