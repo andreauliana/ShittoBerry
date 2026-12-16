@@ -18,6 +18,10 @@ public abstract class Sound {
 
     public abstract void stop();
 
+    /** Output volume 0..100 (outputs without a volume control ignore it). */
+    public void volume(int v) {
+    }
+
     /** One line of what this output supports on this phone, for the probe. */
     public abstract String info();
 

@@ -38,8 +38,15 @@ if exist P13_Battery.cod if not exist P13_Battery.csl set BAT=src\sg\Battery.jav
 for %%x in (cod csl cso jar jad debug log) do if exist P13_Battery.%%x del P13_Battery.%%x
 if defined BAT echo Battery: ok, shown in the top bar
 if not defined BAT echo Battery: needs a signature on this JDE, top bar shows the clock only
+set LIGHT=
+for %%x in (cod csl cso jar jad debug log) do if exist P14_Backlight.%%x del P14_Backlight.%%x
+"%JDE%\bin\rapc.exe" import="%JDE%\lib\net_rim_api.jar" codename=P14_Backlight ShittoBerry.rapc test\sign\P14_Backlight.java > P14_Backlight.log 2>&1
+if exist P14_Backlight.cod if not exist P14_Backlight.csl set LIGHT=src\sg\Light.java
+for %%x in (cod csl cso jar jad debug log) do if exist P14_Backlight.%%x del P14_Backlight.%%x
+if defined LIGHT echo Backlight: ok, the screen stays on while the app is open
+if not defined LIGHT echo Backlight: needs a signature on this JDE, the phone's own timeout applies
 if exist ShittoBerry.cod del ShittoBerry.cod
-"%JDE%\bin\rapc.exe" import="%JDE%\lib\net_rim_api.jar" codename=ShittoBerry ShittoBerry.rapc %SRC% %BAT%
+"%JDE%\bin\rapc.exe" import="%JDE%\lib\net_rim_api.jar" codename=ShittoBerry ShittoBerry.rapc %SRC% %BAT% %LIGHT%
 if errorlevel 1 goto fail
 echo.
 echo OK: ShittoBerry.cod (built with "%JDE%")

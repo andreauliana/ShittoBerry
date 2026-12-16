@@ -47,6 +47,11 @@ public final class Memory {
         return note[s];
     }
 
+    /** The stored parameters of slot s (do not change them), or null. */
+    public int[] peek(int s) {
+        return params[s];
+    }
+
     public int genSeed(int s) {
         return genSeed[s];
     }

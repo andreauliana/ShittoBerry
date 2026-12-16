@@ -70,6 +70,12 @@ public final class AudioOut {
         sound().stop();
     }
 
+    public synchronized void volume(int v) {
+        for (int i = 0; i < outs.size(); i++) {
+            ((Sound) outs.elementAt(i)).volume(v);
+        }
+    }
+
     /** Probe line: which outputs exist and what they support. */
     public synchronized String info() {
         StringBuffer b = new StringBuffer();

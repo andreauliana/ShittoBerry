@@ -102,11 +102,11 @@ public final class SynthScreen extends FullScreen {
     // functions on ALT, kept apart in their own column and colour
     private static final String[][] KEYS_RIGHT = {
         {"ALT+G", "gen: auto idea"},
-        {"ALT+L", "loop same"},
+        {"ALT+L", "loop to sample"},
         {"ALT+1-9", "LOAD INT n"},
         {"CAP+1-9", "SAVE INT n"},
-        {"R", "repeat"},
-        {"WHEEL", "click: space"}
+        {"R", "play again"},
+        {"ALT+I O", "volume - / +"}
     };
     private static final int HELP_LH = 11; // line height of the bottom help
     private static final int HELP_KEY = 0xC8CDD3;   // greys for the help: keys light, labels darker
@@ -125,7 +125,12 @@ public final class SynthScreen extends FullScreen {
     private long noteShownAt = 0;          // ...then for NOTE_MS more, and the waveform is left alone
     private boolean noteWasVisible = true;
     private static final int NOTE_MS = 3000;
-    private boolean orchestra = false;     // ALT+G: ARM also changes instrument now and then
+    private boolean orchestra = false;
+    // micro animations: a playhead over the waveform and a dot that beats at 85 BPM (ARM / loop)
+    private long playStart = 0;            // when the sound on screen started
+    private int loopMs = 0;                // its length
+    private boolean looping = false;
+    private int volume = 80;               // ALT+I / ALT+O, the player's VolumeControl (WAV output)     // ALT+G: ARM also changes instrument now and then
     private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
     private boolean diceLock = false;      // after a recall: keys transpose the stored roll
     private String flash = null;           // SAVE / LOAD feedback: a short lime sweep
@@ -139,6 +144,7 @@ public final class SynthScreen extends FullScreen {
     private String msg = "PLAY: keys A-L, sharps W E T Y U O P";
     private int lastWheelTime = -1;
     private volatile String status = "";  // top bar centre: clock and battery, e.g. "20:14  87%"
+    private Runnable light;                // sg.Light if the build has it: backlight stays on
     private Object battery;                // sg.Battery if the build has it (no signature needed)
     private int ticks;
 
@@ -174,12 +180,20 @@ public final class SynthScreen extends FullScreen {
         } catch (Throwable t) {
             battery = null;
         }
+        try {
+            light = (Runnable) Class.forName("sg.Light").newInstance(); // keeps the screen lit while playing
+        } catch (Throwable t) {
+            light = null;
+        }
         status = readStatus();
         worker.start();
         // repaints the loader while a render runs (the worker thread is busy computing),
         // and the clock / battery every 6 s if they changed
         ticker.schedule(new java.util.TimerTask() {
             public void run() {
+                if (light != null && ticks % 10 == 0 && playing()) {
+                    light.run(); // every 3 s while it plays: in STOP the phone's own timeout applies
+                }
                 if (++ticks % 20 == 0) {
                     String st = readStatus();
                     if (!st.equals(status)) {
@@ -202,6 +216,46 @@ public final class SynthScreen extends FullScreen {
                 }
             }
         }, 300, 300);
+        // animation frames, a sixteenth at 85 BPM (176 ms): only while a sound plays and no render
+        // runs, so the 8707's CPU stays free for the next sound
+        ticker.schedule(new java.util.TimerTask() {
+            public void run() {
+                long el = System.currentTimeMillis() - playStart;
+                if (!busy && playStart > 0 && loopMs > 0 && (looping || el < loopMs + 400)) {
+                    app.invokeLater(new Runnable() {
+                        public void run() {
+                            invalidate();
+                        }
+                    });
+                }
+            }
+        }, 176, 15000 / Synth.BPM);
+    }
+
+    /** For the play / stop sign: sound on screen right now (or being computed). */
+    private boolean soundOn() {
+        if (busy || genOn || hold) {
+            return true;
+        }
+        return playStart > 0 && System.currentTimeMillis() - playStart < loopMs;
+    }
+
+    /** Sound going on (or being computed): ARM, a loop, or a sound that has not ended yet. */
+    private boolean playing() {
+        if (busy || genOn || hold) {
+            return true;
+        }
+        return playStart > 0 && System.currentTimeMillis() - playStart < loopMs + 1000;
+    }
+
+    /** Length in ms of a WAV (rate and size from its header). */
+    private static int wavMs(byte[] w) {
+        if (w == null || w.length < 44) {
+            return 0;
+        }
+        int rate = (w[24] & 255) | ((w[25] & 255) << 8) | ((w[26] & 255) << 16);
+        int n = (w.length - 44) / 2;
+        return rate > 0 ? (int) ((long) n * 1000 / rate) : 0;
     }
 
     private boolean noteVisible() {
@@ -239,11 +293,29 @@ public final class SynthScreen extends FullScreen {
         g.setColor(FG);
         int nx = w - 6 - small.getAdvance(nn);
         g.drawText(nn, nx, 3);
+        // play / stop sign before the right-hand text: a lime triangle while it sounds (it beats on
+        // every half beat at 85 BPM in ARM and loops), a grey square and STOP when it is quiet
+        if (soundOn()) {
+            boolean beat = true;
+            if ((genOn || hold) && playStart > 0) {
+                long el = System.currentTimeMillis() - playStart;
+                beat = (el * Synth.BPM * 2 / 60000) % 2 == 0;
+            }
+            g.setColor(beat ? LIME : SEL);
+            for (int k = 0; k < 4; k++) {
+                g.fillRect(nx - 10 + k, 5 + k, 1, 8 - 2 * k); // small triangle, column by column
+            }
+        } else {
+            g.setColor(HELP_LABEL);
+            int stw = small.getAdvance("STOP");
+            g.drawText("STOP", nx - 8 - stw, 3);
+            g.fillRect(nx - 8 - stw - 9, 6, 6, 6);
+        }
         // clock and battery, small and grey, in the middle (only if it fits between the two)
         String st = status;
         int sw = small.getAdvance(st);
         int sx = (w - sw) / 2;
-        if (sx > 4 + LOGO[0].length() + 3 + small.getAdvance("BERRY") + 8 && sx + sw < nx - 8) {
+        if (sx > 4 + LOGO[0].length() + 3 + small.getAdvance("BERRY") + 8 && sx + sw < nx - (soundOn() ? 14 : small.getAdvance("STOP") + 22)) {
             g.setColor(HELP_LABEL);
             g.drawText(st, sx, 3);
         }
@@ -339,6 +411,18 @@ public final class SynthScreen extends FullScreen {
             g.drawText(what, PAD + bigFont.getAdvance(nt) + 8, sy + 4);
         }
         g.setFont(small);
+        if (playStart > 0 && loopMs > 0 && !busy) {
+            // playhead: a thin white line that runs over the waveform as the sound plays
+            long el = System.currentTimeMillis() - playStart;
+            if (looping) {
+                el %= loopMs;
+            }
+            if (el < loopMs) {
+                int px = (int) (el * w / loopMs);
+                g.setColor(FG);
+                g.fillRect(px, mid - half, 1, 2 * half);
+            }
+        }
         if (busy) {
             // loader: how much of the render is done
             int pc = Synth.progress();
@@ -522,6 +606,7 @@ public final class SynthScreen extends FullScreen {
     private void stopSound() {
         worker.cancel();
         audio.stop();
+        playStart = 0; // the playhead and the beat dot stop with the sound
     }
 
     /** Called from the worker thread: hand results to the UI thread. */
@@ -530,6 +615,9 @@ public final class SynthScreen extends FullScreen {
             public void run() {
                 if (newWav != null) {
                     System.arraycopy(newScope, 0, scope, 0, scope.length);
+                    playStart = System.currentTimeMillis();
+                    loopMs = wavMs(newWav);
+                    looping = hold || genOn;
                 }
                 if (noteFresh) { // the sound has started (or MIDI / TONE played it): count from now
                     noteFresh = false;
@@ -774,9 +862,9 @@ public final class SynthScreen extends FullScreen {
                 while (current(g)) {
                     if (orchestra && count > 0 && --sectionLeft <= 0) {
                         // orchestrina: at the end of a section (sqrt2 / sqrt3 / phi long) another
-                        // instrument takes over, with a chance of 1/phi (62%); presets of the same role only
+                        // instrument takes over when the walk's prime gap is a multiple of 6; same role only
                         sectionLeft = walk.section();
-                        if (walk.roll(1000) < 618 && slotOf(preset) < 0) {
+                        if (walk.primeGap() % 6 == 0 && slotOf(preset) < 0) {
                             int nx = Synth.ensemble(p, preset, walk.roll(997));
                             if (nx >= 0) {
                                 preset = nx;
@@ -802,20 +890,20 @@ public final class SynthScreen extends FullScreen {
                             // chord by chord: the walk IS the progression (diatonic, in the walk's key).
                             // PROG gives each chord a colour (sus, add9, 6...), CHORD keeps it plain.
                             int d = walk.degree(q);
-                            if (d == lastDeg) {
-                                d += 3; // never the same chord twice: up a fourth, the strongest move
+                            // never the same chord twice (up a fourth, the strongest move) and never a
+                            // diminished one (a third up instead); a few tries at most
+                            int size = Synth.scaleSize(q);
+                            d %= size;
+                            for (int t = 0; t < size && (d == lastDeg || Synth.diminished(q, d)); t++) {
+                                d = (d + (d == lastDeg ? 3 : 2)) % size;
                             }
-                            if (Synth.diminished(q, d)) {
-                                d += 2; // a third up instead of a diminished chord
-                            }
-                            d %= Synth.scaleSize(q);
                             lastDeg = d;
                             q[Synth.P_DEG] = 7 + d;
                             q[Synth.P_PLAY] = Synth.PLAY_CHORD;
                             q[Synth.P_SHAPE] = (mode == Synth.PLAY_PROG) ? Synth.shapeOf(q[Synth.P_VOICE], walk.roll(1000)) : 0;
-                            // a short seamless loop: about 2 s of work on the 8707 whatever the voices,
-                            // so the next chord is ready soon (it keeps sounding until then)
-                            int maxMs = 2000 / Synth.chordVoices(q);
+                            // a seamless loop of about 2 s of work on the 8707 whatever the voices (at the
+                            // fast 8 kHz rate that is about 4 voice-seconds), ready well before the step ends
+                            int maxMs = 4000 / Synth.chordVoices(q);
                             q[Synth.P_LENGTH] = Math.max(1, Math.min(q[Synth.P_LENGTH], (maxMs - 100) / 40));
                             renderF = walk.key();
                             chordTxt = Synth.chordName(q, d, q[Synth.P_SHAPE]);
@@ -850,10 +938,16 @@ public final class SynthScreen extends FullScreen {
                         audio.play(Synth.noteOf(renderF), q, true, out);
                         err = audio.error();
                     }
-                    // each step lasts a whole number of half beats at BPM (at least one pass of the loop)
+                    // each step holds a few bars (sqrt2 / sqrt3 / phi long, the loop repeating), at least
+                    // one pass of the loop, on the half-beat grid; the first, the root alone, is shorter
                     int ms = (int) ((long) Synth.totalSamples(q, true) * 1000 / Synth.RATE);
                     int half = 30000 / Synth.BPM;
-                    endAt = System.currentTimeMillis() + ((ms + half - 1) / half) * half;
+                    int halves = Math.max((ms + half - 1) / half, count == 0 ? 4 : walk.holdHalves());
+                    // keep counting from the previous change while on time, so the changes stay on one
+                    // 85 BPM grid (the time a player takes to start is not added up step after step)
+                    long now = System.currentTimeMillis();
+                    long start = (endAt != 0 && now - endAt < half) ? endAt : now;
+                    endAt = start + halves * half;
                     count++;
                     publish(out, sc, err != null ? "ARM ERR " + err
                             : "ARM " + count + " " + Synth.noteName(note)
@@ -1037,7 +1131,12 @@ public final class SynthScreen extends FullScreen {
 
     private String presetName(int idx) {
         int s = slotOf(idx);
-        return s < 0 ? Synth.PRESET_NAMES[Math.min(idx, Synth.PRESET_MAX)] : "INT " + (s + 1);
+        if (s < 0) {
+            return Synth.PRESET_NAMES[Math.min(idx, Synth.PRESET_MAX)];
+        }
+        int[] q = mem.peek(s);
+        // INT n plus the built-in sound it is closest to, so the slot says what it is
+        return "INT " + (s + 1) + (q == null ? "" : " " + Synth.PRESET_NAMES[Synth.nearestPreset(q)]);
     }
 
     // PLAY as one simple row; PROG rolls new chords on every key
@@ -1265,6 +1364,12 @@ public final class SynthScreen extends FullScreen {
             case 'r': // R = repeat: plays the last note again (top row, far from B / N)
                 trigger();
                 return true;
+            case '-': // ALT+I: volume down
+            case '+': // ALT+O: volume up
+                volume = Math.max(0, Math.min(100, volume + (key == '+' ? 10 : -10)));
+                audio.volume(volume);
+                msg = "VOLUME " + volume + "%";
+                break;
             case 'i':
                 diceLock = false;
                 preset = 0;

@@ -34,7 +34,7 @@ Se anche con 4.1.0 compare lo stesso errore, usa `build.bat lite` (niente MMAPI,
 
 L'app non deve usare API che richiedono la firma RIM (i server di firma non esistono più). Su OS 4.1 `net.rim.device.api.system.Display` la richiede (chiave RRT): si usano `getWidth()`/`getHeight()` dello schermo. Per controllare una nuova API: `sign-test.bat` (un `.cod` di prova per API, `NEEDS SIGNATURE` se rapc scrive il `.csl`).
 
-Barra in alto: al centro, in piccolo, ora (HH:MM) e batteria. La batteria usa `DeviceInfo.getBatteryLevel()`: `build.bat` prova prima `test/sign/P13_Battery.java` e la include solo se rapc non chiede la firma, altrimenti scrive `Battery: needs a signature` e resta solo l'ora. A destra resta l'area che risponde ai tasti (uscita, ottava, nota).
+Barra in alto: al centro, in piccolo, ora (HH:MM) e batteria. La batteria usa `DeviceInfo.getBatteryLevel()`: `build.bat` prova prima `test/sign/P13_Battery.java` e la include solo se rapc non chiede la firma, altrimenti scrive `Battery: needs a signature` e resta solo l'ora. A destra resta l'area che risponde ai tasti (uscita, ottava, nota). Allo stesso modo `test/sign/P14_Backlight.java` prova `Backlight.enable`: se non serve la firma, lo schermo resta acceso mentre suona (play, ARM, loop: rinnovato ogni 3 s; in STOP vale il timeout del telefono), e build.bat scrive `Backlight: ok`; altrimenti vale il timeout del telefono.
 
 ## Uscite audio
 
@@ -68,6 +68,7 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 | Wheel (rotazione) | Valore ±1 |
 | Wheel (click) | SPACE a tre passi: 5% aria → 50% ambient → 95% estremo, e risuona |
 | `Invio` | Preset successivo (poi i tuoi INT 1-9) |
+| `ALT+I` / `ALT+O` | volume - / + (a passi di 10, tasti con - e +) |
 | `R` | Repeat: rigioca l'ultima nota (`M` non fa nulla: è troppo vicino a B/N) |
 | `Spazio` | ARM: va avanti da solo dall'ultima nota |
 | `ALT+G` | GEN: guarda il suono attuale e avvia un'idea generativa adatta (con ARM) |
@@ -90,7 +91,7 @@ Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato dec
 4. **GEN** (`ALT+G`): guarda lo strumento che hai adesso e sceglie un'idea, poi la fa partire con ARM. Suoni lenti (attacco o release lunghi, SINE/SUPER) → più spesso PAD (accordi ricchi a 4-5 voci, coda lunga, più spazio); suoni corti (SQUARE/TRI, attacco rapido) → più spesso ARP; altrimenti CHORDS o MELODY (note singole). È un tiro di dadi pesato, quindi lo stesso suono può avere un'altra idea la volta dopo. Cambia PLAY, VOICES, LENGTH, RELEASE e SPACE, e li vedi nella lista. SPACE o Q fermano. Ogni passo suona come loop continuo finché il successivo non è pronto, quindi non ci sono silenzi anche se il calcolo è lento; i cambi cadono sui mezzi battiti a 85 BPM. Evita di tornare sulle ultime 3 note (meno del 2% di ritorni nei test).
 4. **Rotella**: gira = cambia il valore selezionato; click = SPACE a tre passi, 5% (aria) → 50% (ambient) → 95% (estremo), e risuona.
 
-In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` arm, `Q` stop), a destra le funzioni a parte (`ALT+G` gen, `ALT+L` loop dello stesso suono, `ALT+1-9` carica INT 1-9, `CAP+1-9` salva, `R` risuona, click della rotella = SPACE). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `R` risuona, `I` init, `DEL` uscita audio, `ESC` esce.
+In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` arm, `Q` stop), a destra le funzioni a parte (`ALT+G` gen, `ALT+L` "loop to sample", loop infinito da campionare, `ALT+1-9` carica INT 1-9, `CAP+1-9` salva, `R` "play again", risuona una volta, `ALT+I O` volume). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `R` risuona, `I` init, `DEL` uscita audio, `ESC` esce.
 
 La lista ha due parti: prima il **timbro**, poi il **motore** che compone dalla nota che premi.
 
@@ -100,7 +101,7 @@ La lista ha due parti: prima il **timbro**, poi il **motore** che compone dalla 
 | FX | SPACE (riverbero + delay puntato 1/8 a 85 BPM, 5% di base), CHORUS (`OFF`, `CHORUS` anni 80 in mono: copia ritardata 8-16 ms a 0,6 Hz sommata al suono; `VIBRATO`: 5,5 Hz), DRIVE, CRUSH, LFO RATE / DEPTH |
 | COMPOSE (nomi in verde) | PLAY (`NOTE` `CHORD` `PROG` `ARP`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5) |
 
-**I preset sono solo timbro**: motore, tono, inviluppo, filtro, effetti (e il colore d'accordatura nascosto). Non toccano PLAY, SCALE, VOICES né gli accordi: scegli tu armonia e modo, il preset cambia solo il suono. 12 preset, uno per carattere: INIT, FOG PAD, CHOIR, TAPE DRIFT, DARK, CATHEDRAL, BOWL (pad, ambient, cinema), FM PIANO, PWM PAD (soul / retro), LOFI KEYS, RUST (urban / industrial), GLASS ARP (arp). Ispirati a synth digitali e analogici fine anni '80 (phase distortion, workstation, additivi, poly analogici) e a pad su nastro anni '90. Alcuni usano motori "vintage" nascosti (FM, BELL, WTAB, ORGAN, PLUCK, SAW): la riga ENGINE ne mostra il nome, e con `B`/`N` torni ai quattro motori semplici. Ogni render viene portato a un livello pieno (picco circa -1,5 dB, al massimo 4x), così i pad scuri escono forti come quelli brillanti. Gli INT 1-9 invece sono istantanee complete: ricaricano anche armonia e modo.
+**I preset sono solo timbro**: motore, tono, inviluppo, filtro, effetti (e il colore d'accordatura nascosto). Non toccano PLAY, SCALE, VOICES né gli accordi: scegli tu armonia e modo, il preset cambia solo il suono. 12 preset, nomi brevi: BASIC, FOG, CHOIR, TAPE, ABYSS, NAVE, BOWL (pad, ambient, cinema), E.PIANO, PULSE (soul / retro), LOFI, RUST (urban / industrial), GLASS (arp). Gli INT mostrano anche il preset a cui somigliano di più (es. `INT 3 FOG`). Ispirati a synth digitali e analogici fine anni '80 (phase distortion, workstation, additivi, poly analogici) e a pad su nastro anni '90. Alcuni usano motori "vintage" nascosti (FM, BELL, WTAB, ORGAN, PLUCK, SAW): la riga ENGINE ne mostra il nome, e con `B`/`N` torni ai quattro motori semplici. Ogni render passa da un limitatore morbido (sopra metà scala i picchi contano 1/4) e viene portato a un livello uniforme: picco circa -3 dB, al massimo 3x, e i suoni densi (organo, square) abbassati in media, così nessun suono salta fuori. Gli INT 1-9 invece sono istantanee complete: ricaricano anche armonia e modo.
 
 BITS, LFO DEST, DECAY, COLOR (ora legato a TONE) e STEP non sono più nella lista (restano nei preset). `B`/`N` girano in tondo sulle liste (PRESET, PLAY, ENGINE, SCALE, VOICES): dopo l'ultimo valore torna il primo. Sulle barre 0-100 si fermano agli estremi, per non saltare da 100 a 0.
 
@@ -163,4 +164,8 @@ Servono `javac` 8+ e `python3` con `numpy`.
 
 ### Orchestrina (ARM e ALT+G)
 
-In ARM la musica va avanti a **sezioni** (4 passi per 1, √2, √3, φ...: da 3 a 7 passi). Alla fine di ogni sezione, con probabilità 1/φ (62%), entra un altro strumento adatto al ruolo: per accordi e PROG i pad e le tastiere (FOG PAD, CHOIR, TAPE DRIFT, DARK, CATHEDRAL, PWM PAD, FM PIANO, LOFI KEYS), per ARP i suoni corti (GLASS ARP, BOWL, FM PIANO, LOFI KEYS, INIT, PWM PAD), per le melodie BOWL, GLASS ARP, FM PIANO, CHOIR, PWM PAD, INIT. La riga di stato scrive `> NOME` quando cambia, e la riga PRESET lo segue. `ALT+G` sceglie anche lo strumento di partenza. Con un INT caricato il suono resta il tuo.
+In ARM ogni passo (accordo, nota o arpeggio) resta 2,8-4,9 s (8-14 mezzi battiti: 1, √2, √3, φ) col suo loop che si ripete, e il cambio è senza buchi (il player nuovo si prepara mentre il vecchio suona). La musica va avanti a **sezioni** (4 passi per 1, √2, √3, φ...: da 3 a 7 passi). Alla fine di ogni sezione, quando lo scarto fra due numeri primi della sequenza è multiplo di 6 (circa 4 volte su 10, mai periodico), entra un altro strumento adatto al ruolo: per accordi e PROG i pad e le tastiere (FOG, CHOIR, TAPE, ABYSS, NAVE, PULSE, E.PIANO, LOFI), per ARP i suoni corti (GLASS, BOWL, E.PIANO, LOFI, BASIC, PULSE), per le melodie BOWL, GLASS, E.PIANO, CHOIR, PULSE, BASIC. La riga di stato scrive `> NOME` quando cambia, e la riga PRESET lo segue. `ALT+G` sceglie anche lo strumento di partenza. Con un INT caricato il suono resta il tuo.
+
+### Micro animazioni
+
+Leggere, pensate per l'8707: una linea bianca (playhead) scorre sulla wave mentre il suono suona (in loop torna all'inizio), e in alto a destra un triangolo lime (play) che in ARM / ALT+L lampeggia a ogni mezzo battito a 85 BPM; a suono fermo diventa un quadratino grigio con STOP. Si aggiornano ogni sedicesimo (176 ms) e solo quando non c'è un calcolo in corso, così la CPU resta libera per il suono successivo. Più il tag SAVE / LOAD (CAP / ALT).

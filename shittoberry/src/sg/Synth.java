@@ -149,35 +149,35 @@ public final class Synth {
 
     // ---- presets: ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP ----
     public static final String[] PRESET_NAMES = {
-        "INIT",
-        "FOG PAD",
+        "BASIC",
+        "FOG",
         "CHOIR",
-        "TAPE DRIFT",
-        "DARK",
-        "CATHEDRAL",
+        "TAPE",
+        "ABYSS",
+        "NAVE",
         "BOWL",
-        "FM PIANO",
-        "PWM PAD",
-        "LOFI KEYS",
+        "E.PIANO",
+        "PULSE",
+        "LOFI",
         "RUST",
-        "GLASS ARP"
+        "GLASS"
     };
     public static final int PRESET_MAX = PRESET_NAMES.length - 1;
     // ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP BITS PROG VOICE TUNE REL SPACE SEED
     // lengths are kept so that a chord renders in a few seconds on the 8707 (see test/CpuDemo)
     private static final int[][] PRESETS = {
-        {6,60,40,15,2,60,70,0,5,0,0,0,0,0,30,0,0,0,0,30,5,0}, // INIT - super, one note
-        {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG PAD - ambient: soft super, slow filter drift
+        {6,60,40,15,2,60,70,0,5,0,0,0,0,0,30,0,0,0,0,30,5,0}, // BASIC - super, one note
+        {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG - ambient: soft super, slow filter drift
         {9,95,30,35,60,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
-        {6,50,30,35,40,100,45,1,10,20,25,1,1,0,30,0,0,1,0,60,40,0}, // TAPE DRIFT - ambient: detuned pad on a wobbly tape, 12 bit (70s/90s Scottish tape-pad feel)
-        {2,60,0,45,60,100,25,0,40,15,20,2,1,0,30,0,0,1,0,70,40,0}, // DARK - cinematic: saw + sub, driven and dark (analog paraphonic feel)
-        {6,50,30,45,40,100,40,0,10,6,30,2,1,0,30,0,0,0,3,70,30,0}, // CATHEDRAL - cinematic: 1 : sqrt2 : sqrt3
+        {6,50,30,35,40,100,45,1,10,20,25,1,1,0,30,0,0,1,0,60,40,0}, // TAPE - ambient: detuned pad on a wobbly tape, 12 bit (70s/90s Scottish tape-pad feel)
+        {2,60,0,45,60,100,25,0,40,15,20,2,1,0,30,0,0,1,0,70,40,0}, // ABYSS - cinematic: saw + sub, driven and dark (analog paraphonic feel)
+        {6,50,30,45,40,100,40,0,10,6,30,2,1,0,30,0,0,0,3,70,30,0}, // NAVE - cinematic: 1 : sqrt2 : sqrt3
         {10,20,45,45,0,20,100,0,0,30,15,3,1,0,30,0,0,0,1,85,55,0}, // BOWL - meditative: inharmonic struck bowl, slow beating, just
-        {5,40,15,25,0,35,75,0,0,0,0,0,1,1,30,0,0,2,0,40,20,0}, // FM PIANO - soul: FM piano, bright hit that darkens
-        {1,50,0,35,40,100,45,0,5,25,60,4,1,0,30,0,0,1,0,60,35,0}, // PWM PAD - retro: pulse width that sweeps (mid-80s analog poly)
-        {1,20,0,18,5,50,45,3,15,20,10,1,1,1,30,0,0,1,0,40,20,0}, // LOFI KEYS - urban: SB 11k keys, tape wow
+        {5,40,15,25,0,35,75,0,0,0,0,0,1,1,30,0,0,2,0,40,20,0}, // E.PIANO - soul: FM piano, bright hit that darkens
+        {1,50,0,35,40,100,45,0,5,25,60,4,1,0,30,0,0,1,0,60,35,0}, // PULSE - retro: pulse width that sweeps (mid-80s analog poly)
+        {1,20,0,18,5,50,45,3,15,20,10,1,1,1,30,0,0,1,0,40,20,0}, // LOFI - urban: SB 11k keys, tape wow
         {1,60,0,30,20,100,50,5,20,40,25,4,1,2,30,0,0,0,0,40,35,0}, // RUST - industrial: driven 4k grit
-        {0,70,0,10,0,0,100,0,0,35,50,4,3,1,30,0,0,0,0,20,40,0} // GLASS ARP - arp: folded sine, the fold moves (phase-distortion feel)
+        {0,70,0,10,0,0,100,0,0,35,50,4,3,1,30,0,0,0,0,20,40,0} // GLASS - arp: folded sine, the fold moves (phase-distortion feel)
     };
 
     public static final int MIN_NOTE = 12;
@@ -276,8 +276,32 @@ public final class Synth {
     }
 
     // CHORUS of each preset, by name (rows predate the column): pads get the 80s chorus, the tape one wobbles
-    private static final String CHORUS_ON = "|FOG PAD|CHOIR|PWM PAD|FM PIANO|";
-    private static final String VIBRATO_ON = "|TAPE DRIFT|LOFI KEYS|";
+    private static final String CHORUS_ON = "|FOG|CHOIR|PULSE|E.PIANO|";
+    private static final String VIBRATO_ON = "|TAPE|LOFI|";
+
+    // the sound part of a preset, for naming an INT slot after the preset it is closest to
+    private static final int[] SOUND = {P_TIMBRE, P_ATTACK, P_LENGTH, P_RELEASE, P_CUTOFF, P_DRIVE, P_SPACE, P_LFO_DEPTH};
+
+    /** The built-in preset whose sound is closest to p (same engine first), for INT names. */
+    public static int nearestPreset(int[] p) {
+        int best = 0;
+        int bestD = Integer.MAX_VALUE;
+        int[] q = new int[NPARAMS];
+        for (int i = 0; i <= PRESET_MAX; i++) {
+            loadPreset(q, i);
+            int d = (q[P_ENGINE] == p[P_ENGINE]) ? 0 : 1000;
+            for (int k = 0; k < SOUND.length; k++) {
+                int x = q[SOUND[k]] - p[SOUND[k]];
+                d += x < 0 ? -x : x;
+            }
+            d += (q[P_CRUSH] == p[P_CRUSH] ? 0 : 30) + (q[P_CHORUS] == p[P_CHORUS] ? 0 : 20);
+            if (d < bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        return best;
+    }
 
     // what a preset does NOT change: the harmony stays the one you chose
     private static final int[] HARMONY = {P_PLAY, P_SCALE, P_VOICE, P_PROG, P_SEED, P_DEG, P_SHAPE};
@@ -329,9 +353,9 @@ public final class Synth {
     }
 
     // the orchestrina: which presets can take over a role (by name), so GEN changes instrument musically
-    private static final String ROLE_CHORDS = "|FOG PAD|CHOIR|TAPE DRIFT|DARK|CATHEDRAL|PWM PAD|FM PIANO|LOFI KEYS|";
-    private static final String ROLE_ARP = "|GLASS ARP|BOWL|FM PIANO|LOFI KEYS|INIT|PWM PAD|";
-    private static final String ROLE_MELODY = "|BOWL|GLASS ARP|FM PIANO|CHOIR|PWM PAD|INIT|";
+    private static final String ROLE_CHORDS = "|FOG|CHOIR|TAPE|ABYSS|NAVE|PULSE|E.PIANO|LOFI|";
+    private static final String ROLE_ARP = "|GLASS|BOWL|E.PIANO|LOFI|BASIC|PULSE|";
+    private static final String ROLE_MELODY = "|BOWL|GLASS|E.PIANO|CHOIR|PULSE|BASIC|";
 
     /**
      * GEN orchestrina: another preset for the same role as the current PLAY (chords, arp, melody),
@@ -439,9 +463,17 @@ public final class Synth {
                 ms = MAX_VOICE_MS / cost;
             }
         }
-        if (mode == PLAY_PROG) {
-            // progressions sit on the BPM grid (half beats), so a sampled loop is in time;
-            // this is the base length, each chord stretches it (see progLens)
+        if (mode == PLAY_CHORD) {
+            // on the grid too (whole half beats at 85 BPM, nearest one that keeps the cap):
+            // a looped chord repeats in time, in ARM and when sampled
+            int h = halves(ms);
+            while (h > 1 && h * 30000 / BPM * chordVoices(p) > MAX_VOICE_MS) {
+                h--;
+            }
+            ms = h * 30000 / BPM;
+        } else if (mode != PLAY_ARP && mode != PLAY_ARP_RND) {
+            // NOTE and PROG sit on the BPM grid (half beats), so a sampled loop is in time;
+            // for PROG this is the base length, each chord stretches it (see progLens)
             ms = halves(ms) * 30000 / BPM;
         }
         return ms;
@@ -977,31 +1009,70 @@ public final class Synth {
     }
 
     /**
-     * Brings a quiet render up to a usable sampling level (peak about -1.5 dB), at most 4x:
-     * dark, filtered pads come out as loud as the bright ones. Never turns anything down.
+     * Evens out the level of every render: a gentle limiter first tames the loud hits (above
+     * LIMIT_T the excess counts 1/4), then quiet renders are brought up to about -3 dB (at most
+     * 3x) and loud, dense ones (high average level) are brought down, so no sound jumps out.
      */
+    private static final int LIMIT_T = 16000;
+    private static final int TARGET_PEAK = 23000;
+    private static final int MAX_RMS = 6500;
+
     private static short[] level(short[] pcm) {
+        int n = pcm.length;
         int pk = 0;
-        for (int i = 0; i < pcm.length; i++) {
-            int a = pcm[i] < 0 ? -pcm[i] : pcm[i];
+        long sq = 0;
+        for (int i = 0; i < n; i++) {
+            int a = pcm[i];
+            if (a < 0) {
+                a = -a;
+            }
+            if (a > LIMIT_T) {
+                a = LIMIT_T + ((a - LIMIT_T) >> 2); // soft knee: the loud part at 1/4
+                pcm[i] = (short) (pcm[i] < 0 ? -a : a);
+            }
             if (a > pk) {
                 pk = a;
             }
+            sq += ((long) a * a) >> 8;
         }
-        if (pk < 64) {
+        if (pk < 64 || n == 0) {
             return pcm; // silence stays silence
         }
-        int g = 27500 * 256 / pk; // Q8
-        if (g > 1024) {
-            g = 1024;
+        int g = TARGET_PEAK * 256 / pk; // Q8
+        if (g > 768) {
+            g = 768;
         }
-        if (g <= 282) {
-            return pcm; // already loud enough (within 1.1x)
+        // dense sounds (organ, square chords) sound louder at the same peak: cap the average level
+        int rms = isqrt((int) Math.min(Integer.MAX_VALUE, (sq / n) << 8));
+        if (rms > 0 && (long) rms * g / 256 > MAX_RMS) {
+            g = MAX_RMS * 256 / rms;
         }
-        for (int i = 0; i < pcm.length; i++) {
-            pcm[i] = (short) ((pcm[i] * g) >> 8);
+        if (g == 256) {
+            return pcm;
+        }
+        for (int i = 0; i < n; i++) {
+            int v = (pcm[i] * g) >> 8;
+            pcm[i] = (short) (v > 32767 ? 32767 : (v < -32767 ? -32767 : v));
         }
         return pcm;
+    }
+
+    private static int isqrt(int x) {
+        int r = 0;
+        int bit = 1 << 30;
+        while (bit > x) {
+            bit >>= 2;
+        }
+        while (bit != 0) {
+            if (x >= r + bit) {
+                x -= r + bit;
+                r = (r >> 1) + bit;
+            } else {
+                r >>= 1;
+            }
+            bit >>= 2;
+        }
+        return r;
     }
 
     // reverb: 4 parallel combs and 2 allpasses, all prime lengths (no common echoes), 16 kHz

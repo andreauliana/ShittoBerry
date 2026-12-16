@@ -12,6 +12,26 @@ import javax.microedition.media.control.VolumeControl;
 public final class MmapiSound extends Sound {
 
     private Player player;
+    private int level = 80;
+
+    public void volume(int v) {
+        level = v;
+        setLevel(player, v);
+    }
+
+    private static void setLevel(Player pl, int v) {
+        if (pl == null) {
+            return;
+        }
+        try {
+            VolumeControl vc = (VolumeControl) pl.getControl("VolumeControl");
+            if (vc != null) {
+                vc.setLevel(v);
+            }
+        } catch (Throwable t) {
+            // volume control is optional
+        }
+    }
 
     public String name() {
         return "WAV";
@@ -22,43 +42,63 @@ public final class MmapiSound extends Sound {
     }
 
     public void play(int note, int[] p, boolean loop, byte[] wav) throws Exception {
-        stop();
+        // the next player is made ready while the old one still sounds, then they swap at once:
+        // no silence between two ARM steps (realize + prefetch can take a while on the 8707)
+        Player next = null;
         try {
-            player = Manager.createPlayer(new ByteArrayInputStream(wav), "audio/x-wav");
-            player.realize();
-            player.prefetch();
-            try {
-                VolumeControl vc = (VolumeControl) player.getControl("VolumeControl");
-                if (vc != null) {
-                    vc.setLevel(100);
-                }
-            } catch (Throwable t) {
-                // volume control is optional
-            }
-            if (loop) {
-                player.setLoopCount(-1);
-            }
-            player.start();
+            next = ready(wav, loop, level);
+        } catch (Exception e) {
+            // some phones prefetch only one player at a time: free the old one and try again
+            close(next);
+            stop();
+            next = ready(wav, loop, level);
+        }
+        Player old = player;
+        player = next;
+        close(old);
+        try {
+            next.start();
         } catch (Exception e) {
             stop();
             throw e;
         }
     }
 
-    public void stop() {
-        if (player != null) {
-            try {
-                player.stop();
-            } catch (Throwable t) {
-                // ignore
+    private static Player ready(byte[] wav, boolean loop, int level) throws Exception {
+        Player pl = Manager.createPlayer(new ByteArrayInputStream(wav), "audio/x-wav");
+        try {
+            pl.realize();
+            pl.prefetch();
+            setLevel(pl, level);
+            if (loop) {
+                pl.setLoopCount(-1);
             }
-            try {
-                player.close();
-            } catch (Throwable t) {
-                // ignore
-            }
-            player = null;
+            return pl;
+        } catch (Exception e) {
+            close(pl);
+            throw e;
         }
+    }
+
+    private static void close(Player pl) {
+        if (pl == null) {
+            return;
+        }
+        try {
+            pl.stop();
+        } catch (Throwable t) {
+            // ignore
+        }
+        try {
+            pl.close();
+        } catch (Throwable t) {
+            // ignore
+        }
+    }
+
+    public void stop() {
+        close(player);
+        player = null;
     }
 
     public String info() {
