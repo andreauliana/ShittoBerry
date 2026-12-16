@@ -13,7 +13,8 @@ import java.util.Random;
  *   long each event lasts (always whole half beats at 85 BPM), and move the filter and the
  *   space by those proportions, so the carpet breathes without a regular pattern.
  * - Tuning is the sound's own (the preset's); the walk does not change it (simpler, never odd).
- * Rarely (about 1 in 12) the key moves by a fifth or a fourth. The walk never leaves
+ * Rarely (about 1 in 12) the key moves by a fifth or a fourth, counted in equal-tempered semitones
+ * from the pressed key (so an endless run never drifts out of tune). The walk never leaves
  * the pressed key +- 1 octave, and the key stays within a tritone (sqrt2) of it. Pure Java and integer only; also used by the desktop test.
  */
 public final class Gen {
@@ -30,6 +31,7 @@ public final class Gen {
     private final Random rnd;
     private final int home;   // the pressed key, frequency x100
     private int key;          // current key (moves rarely, by a fifth or fourth)
+    private int keySt;        // the key in equal-tempered semitones from home, -6..+6: never drifts
     private int f;            // current note, frequency x100
     private int deg;          // scale degree of f in the current key
     private String move = "start";
@@ -125,7 +127,16 @@ public final class Gen {
         move = (down ? "/ " : "x ") + NOTE_TEXT[k];
         if (dice(12) == 0) {
             // modulation, but only to a close key: a fifth up or down
-            key = foldKey(dice(2) == 0 ? key * 3 / 2 : key * 2 / 3);
+            // counted in whole semitones from the pressed key, so even after thousands of
+            // modulations the key stays exactly on the tuning grid (no comma drift)
+            keySt += (dice(2) == 0) ? 7 : -7;
+            while (keySt > 6) {
+                keySt -= 12;
+            }
+            while (keySt < -6) {
+                keySt += 12;
+            }
+            key = Synth.tuned(home, keySt, 0);
             f = fold(snap(f, p));
             move = move + " KEY";
         }
@@ -166,17 +177,6 @@ public final class Gen {
 
     private static int clamp(int v, int lo, int hi) {
         return v < lo ? lo : (v > hi ? hi : v);
-    }
-
-    /** Folds a key by octaves into home/sqrt2 .. home*sqrt2: chords stay around the key you pressed. */
-    private int foldKey(int x) {
-        while ((long) x * 10000 > (long) home * 14142) {
-            x /= 2;
-        }
-        while ((long) x * 10000 < (long) home * 7071) {
-            x *= 2;
-        }
-        return Synth.clampF(x);
     }
 
     /** Folds by octaves into home/2 .. home*2. */
