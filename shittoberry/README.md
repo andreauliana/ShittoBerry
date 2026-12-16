@@ -168,4 +168,4 @@ In ARM ogni passo (accordo, nota o arpeggio) resta 2,8-4,9 s (8-14 mezzi battiti
 
 ### Micro animazioni
 
-Leggere, pensate per l'8707: una linea bianca (playhead) scorre sulla wave mentre il suono suona (in loop torna all'inizio), e in ARM / ALT+L un puntino lime accanto ad ARM lampeggia a ogni mezzo battito a 85 BPM. Si aggiornano ogni sedicesimo (176 ms) e solo quando non c'è un calcolo in corso, così la CPU resta libera per il suono successivo. Più il tag SAVE / LOAD (CAP / ALT).
+Leggere, pensate per l'8707: una linea bianca (playhead) scorre sulla wave mentre il suono suona (in loop torna all'inizio), e in alto a destra un triangolo lime (play) che in ARM / ALT+L lampeggia a ogni mezzo battito a 85 BPM; a suono fermo diventa un quadratino grigio con STOP. Si aggiornano ogni sedicesimo (176 ms) e solo quando non c'è un calcolo in corso, così la CPU resta libera per il suono successivo. Più il tag SAVE / LOAD (CAP / ALT).

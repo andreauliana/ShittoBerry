@@ -232,6 +232,14 @@ public final class SynthScreen extends FullScreen {
         }, 176, 15000 / Synth.BPM);
     }
 
+    /** For the play / stop sign: sound on screen right now (or being computed). */
+    private boolean soundOn() {
+        if (busy || genOn || hold) {
+            return true;
+        }
+        return playStart > 0 && System.currentTimeMillis() - playStart < loopMs;
+    }
+
     /** Sound going on (or being computed): ARM, a loop, or a sound that has not ended yet. */
     private boolean playing() {
         if (busy || genOn || hold) {
@@ -285,19 +293,29 @@ public final class SynthScreen extends FullScreen {
         g.setColor(FG);
         int nx = w - 6 - small.getAdvance(nn);
         g.drawText(nn, nx, 3);
-        if ((genOn || hold) && playStart > 0) {
-            // a small lime dot before ARM / the note that lights on every half beat (85 BPM)
-            long el = System.currentTimeMillis() - playStart;
-            if ((el * Synth.BPM * 2 / 60000) % 2 == 0) {
-                g.setColor(LIME);
-                g.fillRect(nx - 8, 7, 4, 4);
+        // play / stop sign before the right-hand text: a lime triangle while it sounds (it beats on
+        // every half beat at 85 BPM in ARM and loops), a grey square and STOP when it is quiet
+        if (soundOn()) {
+            boolean beat = true;
+            if ((genOn || hold) && playStart > 0) {
+                long el = System.currentTimeMillis() - playStart;
+                beat = (el * Synth.BPM * 2 / 60000) % 2 == 0;
             }
+            g.setColor(beat ? LIME : SEL);
+            for (int k = 0; k < 4; k++) {
+                g.fillRect(nx - 10 + k, 5 + k, 1, 8 - 2 * k); // small triangle, column by column
+            }
+        } else {
+            g.setColor(HELP_LABEL);
+            int stw = small.getAdvance("STOP");
+            g.drawText("STOP", nx - 8 - stw, 3);
+            g.fillRect(nx - 8 - stw - 9, 6, 6, 6);
         }
         // clock and battery, small and grey, in the middle (only if it fits between the two)
         String st = status;
         int sw = small.getAdvance(st);
         int sx = (w - sw) / 2;
-        if (sx > 4 + LOGO[0].length() + 3 + small.getAdvance("BERRY") + 8 && sx + sw < nx - 8) {
+        if (sx > 4 + LOGO[0].length() + 3 + small.getAdvance("BERRY") + 8 && sx + sw < nx - (soundOn() ? 14 : small.getAdvance("STOP") + 22)) {
             g.setColor(HELP_LABEL);
             g.drawText(st, sx, 3);
         }
