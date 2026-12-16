@@ -31,7 +31,8 @@ public final class Tones {
         88,  // WTAB   -> pad 1 (new age)
         14,  // BELL   -> tubular bells
         89,  // DRONE  -> pad 2 (warm)
-        103  // ZAP    -> FX 8 (sci-fi)
+        103, // ZAP    -> FX 8 (sci-fi)
+        91   // STACK  -> pad 4 (choir): clean sines in one interval
     };
 
     private Tones() {

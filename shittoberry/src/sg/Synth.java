@@ -38,10 +38,11 @@ public final class Synth {
     public static final int E_BELL = 10;
     public static final int E_DRONE = 11;
     public static final int E_ZAP = 12;
-    public static final int ENGINES = 13;
+    public static final int E_STACK = 13;
+    public static final int ENGINES = 14;
     public static final String[] ENGINE_NAMES = {
         "SINE", "SQUARE", "SAW", "TRI", "NOISE", "FM", "SUPER", "PLUCK",
-        "ORGAN", "WTAB", "BELL", "DRONE", "ZAP"
+        "ORGAN", "WTAB", "BELL", "DRONE", "ZAP", "STACK"
     };
 
     // ---- parameters ----
@@ -49,8 +50,11 @@ public final class Synth {
     public static final int P_TIMBRE = 1;   // sine/tri: wavefold | pulse: width | saw: sub osc | noise: pitch hold
                                             // fm/bell: mod index | super: unison mix | pluck: brightness
                                             // organ: harmonic spread | wtab: table morph | drone: fold | zap: sweep depth
+                                            // stack: level of the stacked interval
     public static final int P_COLOR = 2;    // fm: ratio 1-8 | bell: inharmonic ratio | super/organ/wtab/drone: detune
                                             // pluck: sustain | noise: >=50 periodic | zap: <50 down, >=50 up
+                                            // stack: <25 fifth below, <50 fourth below, <75 octave up, else
+                                            // 'castle' (fourth below + fifth + octave above)
     public static final int P_LENGTH = 3;   // 100 ms .. 4.1 s
     public static final int P_ATTACK = 4;   // 0 .. 500 ms (quadratic)
     public static final int P_DECAY = 5;    // 0 = percussive, 100 = sustained
@@ -153,14 +157,14 @@ public final class Synth {
         "FOG",
         "CHOIR",
         "TAPE",
-        "ABYSS",
-        "NAVE",
+        "ALBINO",
+        "CASTLE",
         "BOWL",
-        "E.PIANO",
-        "PULSE",
+        "EPIANO",
+        "FALLDANCE",
         "LOFI",
-        "RUST",
-        "GLASS"
+        "7LEAD",
+        "SHIMMER"
     };
     public static final int PRESET_MAX = PRESET_NAMES.length - 1;
     // ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP BITS PROG VOICE TUNE REL SPACE SEED
@@ -170,14 +174,14 @@ public final class Synth {
         {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG - ambient: soft super, slow filter drift
         {9,95,30,35,60,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
         {6,50,30,35,40,100,45,1,10,20,25,1,1,0,30,0,0,1,0,60,40,0}, // TAPE - ambient: detuned pad on a wobbly tape, 12 bit (70s/90s Scottish tape-pad feel)
-        {2,60,0,45,60,100,25,0,40,15,20,2,1,0,30,0,0,1,0,70,40,0}, // ABYSS - cinematic: saw + sub, driven and dark (analog paraphonic feel)
-        {6,50,30,45,40,100,40,0,10,6,30,2,1,0,30,0,0,0,3,70,30,0}, // NAVE - cinematic: 1 : sqrt2 : sqrt3
+        {2,55,0,33,3,12,55,0,25,72,8,1,1,0,30,0,0,1,0,30,15,0}, // ALBINO - Andrea's bass: saw + sub, quick decay, a little wobble
+        {13,70,80,45,15,30,100,0,0,0,0,0,1,0,30,0,0,1,0,50,40,0}, // CASTLE - Andrea's pad: sine + fourth below + fifth and octave above, slow fade
         {10,20,45,45,0,20,100,0,0,30,15,3,1,0,30,0,0,0,1,85,55,0}, // BOWL - meditative: inharmonic struck bowl, slow beating, just
-        {5,40,15,25,0,35,75,0,0,0,0,0,1,1,30,0,0,2,0,40,20,0}, // E.PIANO - soul: FM piano, bright hit that darkens
-        {1,50,0,35,40,100,45,0,5,25,60,4,1,0,30,0,0,1,0,60,35,0}, // PULSE - retro: pulse width that sweeps (mid-80s analog poly)
+        {0,0,0,45,3,10,100,0,0,72,6,3,1,1,30,0,0,2,0,30,25,0}, // EPIANO - Andrea's e-piano: clean sine, soft hit, ~12 dB/s fade, faint tremolo
+        {13,35,10,23,8,5,100,0,0,76,12,1,1,0,30,0,0,1,0,40,30,0}, // FALLDANCE - Andrea's pluck: sine + fifth below, 7 Hz vibrato, 1 s
         {1,20,0,18,5,50,45,3,15,20,10,1,1,1,30,0,0,1,0,40,20,0}, // LOFI - urban: SB 11k keys, tape wow
-        {1,60,0,30,20,100,50,5,20,40,25,4,1,2,30,0,0,0,0,40,35,0}, // RUST - industrial: driven 4k grit
-        {0,70,0,10,0,0,100,0,0,35,50,4,3,1,30,0,0,0,0,20,40,0} // GLASS - arp: folded sine, the fold moves (phase-distortion feel)
+        {13,32,10,45,66,100,100,0,0,72,6,1,1,0,30,0,0,1,0,20,25,0}, // 7LEAD - Andrea's lead: sine + soft fifth below, slow swell, held, vibrato
+        {13,100,60,45,30,15,100,0,0,0,0,0,1,0,30,0,0,1,0,40,50,0} // SHIMMER - Andrea's shimmer: sine + octave at the same level, settles low
     };
 
     public static final int MIN_NOTE = 12;
@@ -276,7 +280,7 @@ public final class Synth {
     }
 
     // CHORUS of each preset, by name (rows predate the column): pads get the 80s chorus, the tape one wobbles
-    private static final String CHORUS_ON = "|FOG|CHOIR|PULSE|E.PIANO|";
+    private static final String CHORUS_ON = "|FOG|CHOIR|";
     private static final String VIBRATO_ON = "|TAPE|LOFI|";
 
     // the sound part of a preset, for naming an INT slot after the preset it is closest to
@@ -353,9 +357,9 @@ public final class Synth {
     }
 
     // the orchestrina: which presets can take over a role (by name), so GEN changes instrument musically
-    private static final String ROLE_CHORDS = "|FOG|CHOIR|TAPE|ABYSS|NAVE|PULSE|E.PIANO|LOFI|";
-    private static final String ROLE_ARP = "|GLASS|BOWL|E.PIANO|LOFI|BASIC|PULSE|";
-    private static final String ROLE_MELODY = "|BOWL|GLASS|E.PIANO|CHOIR|PULSE|BASIC|";
+    private static final String ROLE_CHORDS = "|FOG|CHOIR|TAPE|CASTLE|SHIMMER|EPIANO|LOFI|";
+    private static final String ROLE_ARP = "|FALLDANCE|BOWL|EPIANO|LOFI|BASIC|SHIMMER|";
+    private static final String ROLE_MELODY = "|7LEAD|BOWL|FALLDANCE|EPIANO|CHOIR|BASIC|";
 
     /**
      * GEN orchestrina: another preset for the same role as the current PLAY (chords, arp, melody),
@@ -1587,6 +1591,19 @@ public final class Synth {
                 inc2 = inc + (int) (((long) inc * color * 17) / 100000L);
                 ph2 = 0x40000000;
                 break;
+            case E_STACK:
+                // clean sines with one interval held under / over the note (tracker one-finger
+                // chord samples): the second sine is a few cents off, so the two beat slowly
+                if (color < 25) {
+                    inc2 = (int) (((long) inc * 2) / 3);
+                } else if (color < 50 || color >= 75) {
+                    inc2 = (int) (((long) inc * 3) >> 2);
+                } else {
+                    inc2 = inc << 1;
+                }
+                inc2 += (int) (((long) inc2 * 3) / 10000L);
+                inc3 = (int) (((long) inc * 3) >> 1);
+                break;
             case E_DRONE:
                 inc2 = inc + (int) (((long) inc * color * 8) / 100000L);
                 inc3 = (int) (((long) inc * 3) >> 1);
@@ -1819,6 +1836,15 @@ public final class Synth {
                     s = buf[bi];
                     buf[bi] = (int) (((long) (s + buf[nx]) * ksGain) >> 16);
                     bi = nx;
+                    break;
+                }
+                case E_STACK: {
+                    s = (sine(ph) * 100 + sine(ph2) * tim) / (100 + tim);
+                    if (color >= 75) { // castle: also the fifth and the octave above, softer
+                        s = (s * 6 + sine(ph3) + sine(ph << 1)) >> 3;
+                        ph3 += adj(inc3, vq);
+                    }
+                    ph2 += adj(inc2, vq);
                     break;
                 }
                 case E_ZAP: {
