@@ -45,7 +45,9 @@ public final class Gen {
         home = Synth.clampF(keyF100);
         key = home;
         f = home;
-        prime = nextPrime(2 + (int) ((seed >>> 1) % 997)); // each walk enters the list somewhere else
+        // each walk enters the list of primes somewhere between 1 and 10 million: there the gaps are
+        // bigger and more varied (on average ~15) than among the small primes, and still quick to find
+        prime = nextPrime(1000000 + (int) ((seed >>> 1) % 9000000));
     }
 
     /** The first prime above n (trial division: a few dozen steps, nothing for the CPU). */
