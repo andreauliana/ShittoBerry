@@ -159,7 +159,7 @@ public final class Synth {
         "TAPE",
         "ALBINO",
         "CASTLE",
-        "BOWL",
+        "WARP",
         "EPIANO",
         "FALLDANCE",
         "LOFI",
@@ -176,7 +176,7 @@ public final class Synth {
         {0,0,0,45,24,55,100,0,0,35,8,1,1,0,30,0,0,1,0,50,45,0}, // TAPE - from Andrea's 2021 recording: clean sine, slow tape wow (1.6 Hz, +-5 cents), soft fade, room
         {2,55,0,33,3,12,55,0,25,72,8,1,1,0,30,0,0,1,0,30,15,0}, // ALBINO - Andrea's bass: saw + sub, quick decay, a little wobble
         {13,70,80,45,15,30,100,0,0,0,0,0,1,0,30,0,0,1,0,50,40,0}, // CASTLE - Andrea's pad: sine + fourth below + fifth and octave above, slow fade
-        {10,20,45,45,0,20,100,0,0,30,15,3,1,0,30,0,0,0,1,85,55,0}, // BOWL - meditative: inharmonic struck bowl, slow beating, just
+        {0,0,0,28,12,10,100,0,0,56,25,1,1,0,30,0,0,1,0,30,35,0}, // WARP - from Andrea's recording '0001 1-Audio': dark sine mallet, 4 Hz warped-tape vibrato, 1.2 s
         {0,0,0,45,3,10,100,0,0,72,6,3,1,1,30,0,0,2,0,30,25,0}, // EPIANO - Andrea's e-piano: clean sine, soft hit, ~12 dB/s fade, faint tremolo
         {13,35,10,23,8,5,100,0,0,76,12,1,1,0,30,0,0,1,0,40,30,0}, // FALLDANCE - Andrea's pluck: sine + fifth below, 7 Hz vibrato, 1 s
         {1,20,0,18,5,50,45,3,15,20,10,1,1,1,30,0,0,1,0,40,20,0}, // LOFI - urban: SB 11k keys, tape wow
@@ -358,8 +358,8 @@ public final class Synth {
 
     // the orchestrina: which presets can take over a role (by name), so GEN changes instrument musically
     private static final String ROLE_CHORDS = "|FOG|CHOIR|TAPE|CASTLE|SHIMMER|EPIANO|LOFI|";
-    private static final String ROLE_ARP = "|FALLDANCE|BOWL|EPIANO|LOFI|BASIC|SHIMMER|";
-    private static final String ROLE_MELODY = "|7LEAD|BOWL|FALLDANCE|EPIANO|CHOIR|BASIC|";
+    private static final String ROLE_ARP = "|FALLDANCE|WARP|EPIANO|LOFI|BASIC|SHIMMER|";
+    private static final String ROLE_MELODY = "|7LEAD|WARP|FALLDANCE|EPIANO|CHOIR|BASIC|";
 
     /**
      * GEN orchestrina: another preset for the same role as the current PLAY (chords, arp, melody),
