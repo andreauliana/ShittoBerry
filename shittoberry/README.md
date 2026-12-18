@@ -87,7 +87,11 @@ Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato dec
 L'app ha **due schermi**, e `SPACE` (il tasto grande) passa dall'uno all'altro:
 
 - **SYNTH**: il timbro. PRESET, SOUND e FX. Premi un tasto nota e senti il suono (in NOTE una nota sola, per ascoltare bene il timbro).
-- **SEQ**: il sequencer generativo, l'unica funzione generativa (`ALT+G` non c'è più). Quando entri, la sequenza parte da sola dall'ultima nota (la root) e va avanti all'infinito: nota dopo nota, accordo dopo accordo o arpeggio dopo arpeggio secondo PLAY, finché non premi `Q`. Lo schermo fa da piccolo tutorial: in grande l'accordo o la nota che suona adesso con il grado (es. `D4  iv7`), sotto la tonalità, la scala e le sue note (es. `KEY A MINOR:  A B C D E F G`). Un tasto nota cambia la root e riparte; se la sequenza è ferma, un tasto la fa ripartire.
+- **SEQ**: il sequencer generativo, l'unica funzione generativa (`ALT+G` non c'è più). Quando entri, la sequenza parte da sola dall'ultima nota (la root) e va avanti all'infinito: nota dopo nota, accordo dopo accordo o arpeggio dopo arpeggio secondo PLAY, finché non premi `Q`. Lo schermo fa da piccolo tutorial: in grande l'accordo o la nota che suona adesso con il grado (es. `D4  iv7`), sotto la tonalità, la scala e le sue note (es. `KEY A MINOR:  A B C D E F G`). Mentre la sequenza suona, **la root resta ferma**: la nota che premi diventa subito il prossimo accordo (o la prossima nota) della sequenza, costruito su quella nota dentro la scala, e poi la sequenza riprende da sola da lì. Per cambiare root: `Q` e poi il tasto della nuova root (su SEQ, a sequenza ferma, un tasto la fa ripartire da quella nota).
+
+**VOICES decide quanto è complessa la sequenza**: con 3 voci triadi quasi sempre semplici (26% con un colore sus), mosse per quinte, quarte e terze e pochi cambi di tonalità; con 4 un misto (58% colorati); con 5 accordi ricchi (9, 6/9, soul, 61%), salti più ampi e insoliti (7/4, 11/8, 13/8), il doppio dei cambi di tonalità e i **rivolti**: metà degli accordi ha un'altra nota dell'accordo al basso (scritto `inv1` / `inv2`). Con 3 e 4 voci le voci si muovono già per la nota più vicina.
+
+L'aiuto in basso cambia con lo schermo: su SEQ dice `A-L` prossimo accordo, `Q, key` nuova root, `SPACE` torna a SYNTH.
 
 Torni su SYNTH con `SPACE` e **la sequenza continua**: puoi cambiare il suono mentre suona (ogni passo legge i parametri del momento). `Q` ferma sempre. La sequenza non cambia mai il timbro.
 

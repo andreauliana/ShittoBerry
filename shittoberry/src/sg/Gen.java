@@ -25,6 +25,16 @@ public final class Gen {
     // note moves (x10000) and their weights: the smaller the primes, the more likely
     private static final int[] NOTE_MOVE = {15000, 13333, 12500, 12000, 16000, 17500, 13750, 16250};
     private static final int[] NOTE_W = {13, 13, 11, 11, 7, 5, 3, 2};
+    // VOICES sets how bold the walk is: 3 voices = plain moves (fifths, fourths, thirds) and rare
+    // key changes; 5 voices = the odd prime moves (7/4, 11/8, 13/8) much more often, wider leaps
+    // and more key changes, to match the richer chords
+    private static final int[][] NOTE_W_BY_VOICES = {
+        {17, 17, 11, 11, 5, 2, 1, 1},
+        NOTE_W,
+        {11, 11, 11, 11, 11, 7, 7, 5}
+    };
+    // key change when the prime gap is over 2.5 ln p times this / 10: rarer with 3, more often with 5
+    private static final int[] KEY_GAP_X10 = {12, 10, 8};
     private static final String[] NOTE_TEXT = {"3/2", "4/3", "5/4", "6/5", "8/5", "7/4", "11/8", "13/8"};
 
     // time / form proportions x10000: 1, sqrt2, sqrt3, phi (golden section), and the inverses
@@ -82,6 +92,11 @@ public final class Gen {
     }
 
     /** About 2.5 x ln(p): a prime gap this big (some 1 in 16, never periodic) moves the key. */
+    private static int voices(int[] p) {
+        int v = p[Synth.P_VOICE];
+        return v < 0 ? 0 : (v > 2 ? 2 : v);
+    }
+
     private static int bigGap(int p) {
         int bits = 0;
         while ((p >>> bits) > 1) {
@@ -145,6 +160,15 @@ public final class Gen {
         return best;
     }
 
+    /**
+     * A note played while the sequencer runs: the key (root) stays, the walk jumps to that note
+     * (snapped into the scale), so the next chord is built on it and the walk goes on from there.
+     */
+    public void steer(int x, int[] p) {
+        f = fold(snap(fold(x), p));
+        move = "YOU";
+    }
+
     /** Scale degree of the current note in the current key (0 = the root you pressed). */
     public int degree(int[] p) {
         int n = Synth.scaleSize(p);
@@ -158,7 +182,7 @@ public final class Gen {
         int k = 0;
         boolean down = false;
         for (int t = 0; t < 4; t++) { // up to 4 rolls to find a note not heard in the last 3 steps
-            k = pick(NOTE_W);
+            k = pick(NOTE_W_BY_VOICES[voices(p)]);
             down = dice(2) == 0;
             int x = down ? (int) ((long) prev * 10000 / NOTE_MOVE[k]) : (int) ((long) prev * NOTE_MOVE[k] / 10000);
             nf = fold(snap(fold(x), p));
@@ -175,7 +199,7 @@ public final class Gen {
         int np = nextPrime(prime);
         gap = np - prime;
         prime = np;
-        if (gap >= bigGap(prime)) {
+        if (gap * 10 >= bigGap(prime) * KEY_GAP_X10[voices(p)]) {
             // modulation, but only to a close key: a fifth up or down
             // counted in whole semitones from the pressed key, so even after thousands of
             // modulations the key stays exactly on the tuning grid (no comma drift)

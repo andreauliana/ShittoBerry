@@ -68,7 +68,7 @@ public final class Synth {
     public static final int P_SCALE = 13;
     public static final int P_STEP = 14;    // arp step 60 .. 500 ms
     public static final int P_BITS = 15;    // output resolution: 16 / 14 / 12 / 10 / 8 bit
-    public static final int P_PROG = 16;    // unused since v1.6 (PROG is always rolled); kept for saved slots
+    public static final int P_PROG = 16;    // hidden since v2.0: inversion of the open 5-voice chord (0 root, 1, 2), set by SEQ
     public static final int P_VOICE = 17;   // 3 / 4 / 5 voices
     public static final int P_TUNE = 18;    // EQUAL / JUST / PRIME / ROOTS / GOLDEN
     public static final int P_RELEASE = 19; // fade-out at the end: 0 = cut, 100 = last 60% of the note
@@ -129,8 +129,9 @@ public final class Synth {
         {{0, 2, 4, 6}, {0, 2, 4, 8}, {0, 2, 4, 5}, {0, 3, 4, 6}},
         {{0, 4, 6, 8, 9}, {0, 2, 4, 6, 8}, {0, 4, 5, 8, 9}}
     };
-    // how likely each shape is (primes: the plain chord most, the colours less)
-    private static final int[][] SHAPE_W = {{7, 3, 2}, {7, 5, 3, 2}, {7, 5, 3}};
+    // how likely each shape is, by VOICES: 3 voices mostly plain triads (a sus now and then),
+    // 4 a mix, 5 mostly the rich colours (9th, 6/9), the soul voicing still the most common
+    private static final int[][] SHAPE_W = {{11, 2, 2}, {7, 5, 3, 2}, {7, 6, 5}};
     private static final String[][] SHAPE_TEXT = {{"", "sus2", "sus4"}, {"7", "add9", "6", "7sus4"}, {"9", "9", "6/9"}};
     // "small orchestra": each voice a few cents off, chosen by its pitch (so reused tones match)
     private static final int[] DETUNE = {0, 21, -17, 13, -26};
@@ -1367,6 +1368,19 @@ public final class Synth {
                 st = wrap(semi(scale, d + voicing[k]), 4);
             }
             out[k] = st;
+        }
+        if (open && p[P_PLAY] != PLAY_PROG) {
+            // inversion (SEQ, 5 voices): the lowest 1 or 2 tones go up an octave, so another chord
+            // tone is in the bass (the octave centring below keeps it around the key)
+            for (int t = 0; t < p[P_PROG] && t < 2; t++) {
+                int lo = 0;
+                for (int k = 1; k < out.length; k++) {
+                    if (out[k] < out[lo]) {
+                        lo = k;
+                    }
+                }
+                out[lo] += 12;
+            }
         }
         if (open) {
             // the open 5-voice chord spans up to a tenth and a half: move it by whole octaves so it
