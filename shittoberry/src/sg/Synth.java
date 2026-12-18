@@ -173,7 +173,7 @@ public final class Synth {
         {6,60,40,15,2,60,70,0,5,0,0,0,0,0,30,0,0,0,0,30,5,0}, // BASIC - super, one note
         {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG - ambient: soft super, slow filter drift
         {9,95,30,35,60,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
-        {6,50,30,35,40,100,45,1,10,20,25,1,1,0,30,0,0,1,0,60,40,0}, // TAPE - ambient: detuned pad on a wobbly tape, 12 bit (70s/90s Scottish tape-pad feel)
+        {0,0,0,45,24,55,100,0,0,35,8,1,1,0,30,0,0,1,0,50,45,0}, // TAPE - from Andrea's 2021 recording: clean sine, slow tape wow (1.6 Hz, +-5 cents), soft fade, room
         {2,55,0,33,3,12,55,0,25,72,8,1,1,0,30,0,0,1,0,30,15,0}, // ALBINO - Andrea's bass: saw + sub, quick decay, a little wobble
         {13,70,80,45,15,30,100,0,0,0,0,0,1,0,30,0,0,1,0,50,40,0}, // CASTLE - Andrea's pad: sine + fourth below + fifth and octave above, slow fade
         {10,20,45,45,0,20,100,0,0,30,15,3,1,0,30,0,0,0,1,85,55,0}, // BOWL - meditative: inharmonic struck bowl, slow beating, just
@@ -281,7 +281,7 @@ public final class Synth {
 
     // CHORUS of each preset, by name (rows predate the column): pads get the 80s chorus, the tape one wobbles
     private static final String CHORUS_ON = "|FOG|CHOIR|";
-    private static final String VIBRATO_ON = "|TAPE|LOFI|";
+    private static final String VIBRATO_ON = "|LOFI|";
 
     // the sound part of a preset, for naming an INT slot after the preset it is closest to
     private static final int[] SOUND = {P_TIMBRE, P_ATTACK, P_LENGTH, P_RELEASE, P_CUTOFF, P_DRIVE, P_SPACE, P_LFO_DEPTH};
