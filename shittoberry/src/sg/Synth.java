@@ -182,16 +182,16 @@ public final class Synth {
     private static final int[][] PRESETS = {
         {0,0,0,45,24,55,100,0,0,35,8,1,1,0,30,0,0,1,0,50,45,0}, // TAPE - from Andrea's 2021 recording: clean sine, slow tape wow (1.6 Hz, +-5 cents), soft fade, room
         {0,0,0,28,12,10,100,0,0,56,25,1,1,0,30,0,0,1,0,30,35,0}, // WARP - from Andrea's recording '0001 1-Audio': dark sine mallet, 4 Hz warped-tape vibrato, 1.2 s
-        {8,0,40,45,70,100,100,0,0,9,20,2,1,0,30,0,0,1,0,60,50,0}, // DRIFT - from Andrea's recording '0009 21': soft sine drone, a detuned partner beating slowly, slow swell
-        {0,0,0,45,55,90,100,0,0,66,30,1,1,0,30,0,0,1,0,50,40,0}, // HALO - from Andrea's recording '0001 15': clean sine pad, deep 5.5 Hz vibrato (sidebands -12 dB)
+        {8,0,40,45,63,100,100,0,0,9,20,2,1,0,30,0,0,1,0,60,50,0}, // DRIFT - from Andrea's recording '0009 21': soft sine drone, a detuned partner beating slowly, slow swell
+        {0,0,0,45,56,90,100,0,0,66,30,1,1,0,30,0,0,1,0,50,40,0}, // HALO - from Andrea's recording '0001 15': clean sine pad, deep 5.5 Hz vibrato (sidebands -12 dB)
         {13,70,80,45,15,30,100,0,0,0,0,0,1,0,30,0,0,1,0,50,40,0}, // CASTLE - Andrea's pad: sine + fourth below + fifth and octave above, slow fade
         {13,100,60,45,30,15,100,0,0,0,0,0,1,0,30,0,0,1,0,40,50,0}, // SHIMMER - Andrea's shimmer: sine + octave at the same level, settles low
         {0,0,0,45,3,10,100,0,0,72,6,3,1,1,30,0,0,2,0,30,25,0}, // EPIANO - Andrea's e-piano: clean sine, soft hit, ~12 dB/s fade, faint tremolo
         {13,35,10,23,8,5,100,0,0,76,12,1,1,0,30,0,0,1,0,40,30,0}, // FALLDANCE - Andrea's pluck: sine + fifth below, 7 Hz vibrato, 1 s
-        {13,32,10,45,66,100,100,0,0,72,6,1,1,0,30,0,0,1,0,20,25,0}, // 7LEAD - Andrea's lead: sine + soft fifth below, slow swell, held, vibrato
+        {13,32,10,45,61,100,100,0,0,72,6,1,1,0,30,0,0,1,0,20,25,0}, // 7LEAD - Andrea's lead: sine + soft fifth below, slow swell, held, vibrato
         {2,55,0,33,3,12,55,0,25,72,8,1,1,0,30,0,0,1,0,30,15,0}, // ALBINO - Andrea's bass: saw + sub, quick decay, a little wobble
         {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG - ambient: soft super, slow filter drift
-        {9,95,30,35,60,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
+        {9,95,30,35,59,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
         {6,60,40,15,2,60,70,0,5,0,0,0,0,0,30,0,0,0,0,30,5,0} // BASIC - super, one note (start-up sound: quick to render)
     };
 
@@ -427,8 +427,10 @@ public final class Synth {
         return d >= 100 ? -1 : 20 + d * d / 5;
     }
 
+    /** ATTACK in ms: fine steps up to 125 ms (at 50), then up to 2 s at 100 for slow swells. */
     public static int attackMs(int[] p) {
-        return p[P_ATTACK] * p[P_ATTACK] / 20;
+        int a = p[P_ATTACK];
+        return a <= 50 ? a * a / 20 : 125 + (a - 50) * (a - 50) * 3 / 4;
     }
 
     /** Arp step: a sixteenth at BPM (176 ms at 85), fixed so the arp is always in time. */
@@ -1677,8 +1679,8 @@ public final class Synth {
         int n = Math.max(1, halves) * half;
         short[] out = new short[n];
         if (mode == PLAY_NOTE || mode == PLAY_CHORD) {
-            // the step is ONE note of the synth: the dry bar repeated to the step, shaped by the
-            // ADSR (attack at the start, decay to sustain, release at the end), then the FX in
+            // the step is ONE note of the synth: the dry bar repeated to the step, shaped by
+            // ATTACK and RELEASE (sustain always full), then the FX in
             // the queue (chorus, space): the sequencer gives the notes, the SYNTH page the sound
             short[] dry = barDry(base, p, bar, beat);
             short[] st = new short[n];
@@ -1710,23 +1712,18 @@ public final class Synth {
     }
 
     /**
-     * ADSR over one sequencer step, the same curves as a played note: attack (fade in), decay to
-     * SUSTAIN (cubic, over DECAY or the whole step), release (squared) over the end of the step.
+     * The envelope of one sequencer step, kept simple: attack (fade in) at the start, sustain
+     * always full, release (squared) over the end of the step.
      * Control rate: one gain every 8 samples.
      */
     private static void stepEnv(short[] x, int[] p) {
         int n = x.length;
         int atk = Math.max(30, Math.min(n / 2, (int) ((long) RATE * attackMs(p) / 1000)));
-        int dMs = decayMs(p);
-        int dLen = dMs < 0 ? n : Math.max(30, (int) ((long) RATE * dMs / 1000));
         int rel = Math.max(RATE / 100, (int) ((long) n * p[P_RELEASE] * 60 / 10000));
-        int sus = p[P_DECAY];
         int env = 0;
         for (int i = 0; i < n; i++) {
             if ((i & 7) == 0) {
-                int r = i >= dLen ? 0 : (int) (32767L - (long) i * 32767 / dLen);
-                int r3 = (((r * r) >> 15) * r) >> 15;
-                int shape = (r3 * (100 - sus) + 32767 * sus) / 100;
+                int shape = 32767; // sustain always full: only attack and release shape the step
                 int rem = n - i;
                 if (rem < rel) {
                     int q = (int) ((long) rem * 32767 / rel);

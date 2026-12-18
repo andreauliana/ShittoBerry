@@ -93,7 +93,7 @@ L'app ha **due schermi**, e `SPACE` (il tasto grande) passa dall'uno all'altro:
 
 L'aiuto in basso cambia con lo schermo: su SEQ dice `A-L` prossimo accordo, `Q, key` nuova root, `SPACE` torna a SYNTH.
 
-**Catena del suono**: SEQ decide solo note, accordi e durate. Ogni passo della sequenza è **una nota del synth**: l'oscillatore, poi l'ADSR (attacco all'inizio del passo, decay fino a SUSTAIN, release alla fine del passo), poi gli effetti **in coda** su tutto il suono: CHORUS, poi SPACE (riverbero + delay), poi il livello. Prima di v2.0 in sequenza l'inviluppo non c'era (il passo era un loop tenuto), per questo ADSR e LENGTH non si sentivano. I suoni corti (WARP, EPIANO, FALLDANCE, ALBINO) ora in sequenza suonano come pizzicati che si spengono nel riverbero; per un tappeto continuo alza SUSTAIN.
+**Catena del suono**: SEQ decide solo note, accordi e durate. Ogni passo della sequenza è **una nota del synth**: l'oscillatore, poi l'inviluppo (ATTACK all'inizio del passo, sustain pieno, RELEASE alla fine del passo), poi gli effetti **in coda** su tutto il suono: CHORUS, poi SPACE (riverbero + delay), poi il livello. Prima di v2.0 in sequenza l'inviluppo non c'era (il passo era un loop tenuto), per questo ATTACK e RELEASE non si sentivano.
 
 Torni su SYNTH con `SPACE` e **la sequenza continua**: puoi cambiare il suono mentre suona (ogni passo legge i parametri del momento). `Q` ferma sempre. La sequenza non cambia mai il timbro.
 
@@ -110,7 +110,7 @@ Lo schermo SYNTH ha il **timbro**, lo schermo SEQ il **motore** che compone dall
 | Gruppo | Parametri |
 |---|---|
 | SOUND | PRESET (solo timbro, + i tuoi INT 1-9), ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TONE (0 puro, 100 ricco/nasale), CUTOFF |
-| ADSR | ATTACK (entrata), DECAY (quanto ci mette a scendere a SUSTAIN: 20 ms - 2 s, oppure `WHOLE NOTE` = su tutta la nota, la forma di prima: tutti i preset suonano come prima), SUSTAIN (il livello a cui resta, 0 = si spegne, 100 = tiene), RELEASE (coda finale), LENGTH (durata della nota suonata a mano; in SEQ la durata la decide la sequenza) |
+| ENVELOPE | ATTACK (entrata: passi fini fino a 125 ms a metà corsa, poi fino a 2 s a 100 per i gonfiamenti lenti), RELEASE (coda finale), LENGTH (durata della nota suonata a mano; in SEQ la durata la decide la sequenza). Il sustain è sempre pieno: niente DECAY/SUSTAIN a schermo (i preset tengono la loro forma interna) |
 | FX | SPACE (riverbero da sala, combs 70-85 ms, + delay puntato 1/8 a 85 BPM; la manopola apre presto: 30 è già una stanza chiara, 100 è quasi tutto effetto), CHORUS (`OFF`, `CHORUS` anni 80 in mono: due copie ritardate 10 e 14 ms ±3 ms a 0,7 Hz in fase opposta; `VIBRATO`: 5,5 Hz), DRIVE (saturazione morbida, al massimo 2,2x), CRUSH, LFO RATE / DEPTH |
 | SEQ (schermo a parte, nomi in verde) | PLAY (`NOTE` `CHORD` `ARP`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5) |
 
