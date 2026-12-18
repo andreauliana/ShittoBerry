@@ -105,7 +105,9 @@ PLAY ha solo `NOTE`, `CHORD`, `ARP`: PROG non c'è più. In SEQ gli accordi sono
 
 **Rotella**: gira = cambia il valore selezionato; click = SPACE a tre passi, 5% (aria) → 50% (ambient) → 95% (estremo), e risuona.
 
-In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` schermo SYNTH/SEQ, `Q` stop), a destra le funzioni a parte (`ALT+L` "loop to sample", loop infinito da campionare, `ALT+1-9` carica INT 1-9, `CAP+1-9` salva, `R` "play again", risuona una volta, `ALT+I O` volume). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `R` risuona, `I` init, `DEL` uscita audio, `ESC` esce.
+In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` schermo SYNTH/SEQ, `Q` stop), a destra le funzioni a parte (`ALT+L` "loop to sample", loop infinito da campionare, `ALT+1-9` carica INT 1-9, `CAP+1-9` salva, `R` "play again", risuona una volta, `ALT+I O` volume). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto.
+
+**Font di sistema**: il carattere del telefono si può cambiare (Opzioni > Schermo), quindi lo schermo non ha misure fisse: altezza delle righe, colonna delle barre, riga dei messaggi e aiuto si misurano dal font all'avvio. Con un font più grande si vedono meno righe della lista (almeno 3, scorrono con `C V`), le etichette dell'aiuto si tagliano alla loro colonna e, se lo spazio non basta, l'aiuto mostra solo le prime righe (le più usate: `SPACE Q` è sempre la prima). La vecchia pagina ALT+V non c'è più. Altri tasti: `R` risuona, `I` init, `DEL` uscita audio, `ESC` esce.
 
 Lo schermo SYNTH ha il **timbro**, lo schermo SEQ il **motore** che compone dalla nota che premi.
 

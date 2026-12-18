@@ -31,8 +31,10 @@ public final class SynthScreen extends FullScreen {
     private static final String BLACK = "wetyuop";
     private static final int[] BLACK_OFF = {1, 3, 6, 8, 10, 13, 15};
 
-    private static final int ROW_H = 14;
-    private static final int TOP = 20;
+    // the phone's system font can be changed by the user (family and size): rows, help lines and
+    // the bar column are measured from the fonts at start-up, nothing assumes a font
+    private int ROW_H = 14;
+    private int TOP = 20; // top of the list: under the status bar (from the font)
 
     private final int[] p = Synth.defaults();
     private final AudioOut audio = new AudioOut();
@@ -99,21 +101,21 @@ public final class SynthScreen extends FullScreen {
         "RESO: filter resonance (with CUTOFF < 100)"
     };
 
-    // bottom help, always visible: main keys on the left, extra functions on the right
+    // bottom help, always visible (most used first: a big font shows only the first lines): main keys on the left, extra functions on the right
     private static final String[][] KEYS_LEFT = {
+        {"SPACE  Q", "seq page / stop"},
         {"C  V", "list up / down"},
         {"B  N", "value - / +"},
         {"Z  X", "octave"},
-        {"ENTER", "next preset / INT"},
-        {"SPACE  Q", "seq page / stop"}
+        {"ENTER", "next preset / INT"}
     };
     // the same column on the SEQ page: what the keys do while the sequence plays
     private static final String[][] KEYS_LEFT_SEQ = {
+        {"SPACE  Q", "synth page / stop"},
         {"C  V", "list up / down"},
         {"B  N", "value - / +"},
         {"A-L", "next chord there"},
-        {"Q, key", "new root"},
-        {"SPACE  Q", "synth page / stop"}
+        {"Q, key", "new root"}
     };
     // functions on ALT, kept apart in their own column and colour
     private static final String[][] KEYS_RIGHT = {
@@ -123,7 +125,8 @@ public final class SynthScreen extends FullScreen {
         {"R", "play again"},
         {"ALT+I O", "volume - / +"}
     };
-    private static final int HELP_LH = 11; // line height of the bottom help
+    private int HELP_LH = 11; // line height of the bottom help (from the font)
+    private int barX = 78;    // where the value bars start: after the longest row name
     private static final int HELP_KEY = 0xC8CDD3;   // greys for the help: keys light, labels darker
     private static final int HELP_LABEL = 0x8A929C;
     private static final int PAD = 8;
@@ -190,6 +193,19 @@ public final class SynthScreen extends FullScreen {
         if (bigFont == null) {
             bigFont = small;
         }
+        ROW_H = Math.max(14, Math.max(small.getHeight(), keyFont.getHeight()) + 3);
+        HELP_LH = Math.max(11, Math.max(keyFont.getHeight(), labelFont.getHeight()));
+        TOP = Math.max(20, small.getHeight() + 8);
+        int nameW = keyFont.getAdvance("PRESET");
+        for (int k = 0; k < SYNTH_ORDER.length; k++) {
+            if (SYNTH_ORDER[k] >= 0) {
+                nameW = Math.max(nameW, keyFont.getAdvance(Synth.PARAM_NAMES[SYNTH_ORDER[k]]));
+            }
+        }
+        for (int k = 0; k < SEQ_ORDER.length; k++) {
+            nameW = Math.max(nameW, keyFont.getAdvance(Synth.PARAM_NAMES[SEQ_ORDER[k]]));
+        }
+        barX = 8 + nameW + 10;
         try {
             mem = new Memory();
         } catch (Throwable t) {
@@ -344,7 +360,15 @@ public final class SynthScreen extends FullScreen {
         // the list goes round (C / V wrap): the window follows the selection in that circle
         final int nRows = order().length;
         int wrapY = -1;
-        final int vis = Math.min(VISIBLE, nRows);
+        // everything is measured from the system font (it can be changed on the phone):
+        // help at the bottom, the message line over it, then as many rows as leave room for the waves
+        // a big font keeps 3 rows and the waves, and the help shows its first (most used) lines
+        int minInfo = seqPage ? bigFont.getHeight() + small.getHeight() + 22 : 30;
+        int helpN = Math.max(KEYS_LEFT.length, KEYS_RIGHT.length);
+        helpN = Math.max(2, Math.min(helpN, (h - 4 - TOP - 3 * ROW_H - small.getHeight() - 6 - minInfo) / HELP_LH));
+        int helpTop = h - helpN * HELP_LH - 4;
+        int msgY = helpTop - small.getHeight() - 6;
+        final int vis = Math.min(nRows, Math.min(VISIBLE, Math.max(3, (msgY - minInfo - TOP) / ROW_H)));
         if ((sel - topRow + nRows) % nRows >= vis) {
             topRow = lastMove > 0 ? (sel - vis + 1 + nRows) % nRows : sel;
         }
@@ -365,10 +389,11 @@ public final class SynthScreen extends FullScreen {
             // SEQ rows (the generative engine) have their names in soft green, the timbre in grey
             g.setColor(on ? FG : (seqPage ? ACC2 : DIM));
             g.drawText(i == PRESET_ROW ? "PRESET" : Synth.PARAM_NAMES[i], 8, y + 2);
-            int bx = 78;
-            int bw = 130;
+            int bx = barX;
+            int bw = Math.max(30, w - bx - small.getAdvance("INT 9 FALLDANCE") - 16);
+            int by = y + (ROW_H - 5) / 2;
             g.setColor(TRACK);
-            g.fillRect(bx, y + 5, bw, 5);
+            g.fillRect(bx, by, bw, 5);
             g.setColor(on ? LIME : DIM);
             int num = (i == PRESET_ROW) ? preset : p[i];
             int den = (i == PRESET_ROW) ? Math.max(1, presetCount() - 1) : Synth.PARAM_MAX[i];
@@ -385,7 +410,7 @@ public final class SynthScreen extends FullScreen {
                     }
                 }
             }
-            g.fillRect(bx, y + 5, bw * num / den, 5);
+            g.fillRect(bx, by, bw * num / den, 5);
             g.setColor(FG);
             String val = (i == PRESET_ROW) ? presetName(preset)
                     : (i == Synth.P_PLAY ? UI_PLAY[uiPlay(p)] : Synth.valueText(p, i));
@@ -399,12 +424,10 @@ public final class SynthScreen extends FullScreen {
             g.fillRect(0, wrapY, w, 2);
         }
 
-        int helpTop = h - Math.max(KEYS_LEFT.length, KEYS_RIGHT.length) * HELP_LH - 4;
-        int msgY = helpTop - 18;
         int sy = y + 4;
         final int infoY = sy;
         if (seqPage) {
-            sy += bigFont.getHeight() + 20; // SEQ: the chord and the key on top, the waves under them
+            sy += bigFont.getHeight() + small.getHeight() + 8; // SEQ: the chord and the key on top, the waves under them
         }
         int sh = msgY - 4 - sy;
         int mid = sy + sh / 2;
@@ -484,13 +507,13 @@ public final class SynthScreen extends FullScreen {
             int tw = small.getAdvance(armedTag) + 8;
             int tx = w - PAD - tw;
             g.setColor(LIME);
-            g.drawRect(tx, msgY - 1, tw, 14);
+            g.drawRect(tx, msgY - 1, tw, small.getHeight() + 3);
             g.drawText(armedTag, tx + 4, msgY);
             gw = tw;
         } else if (flash != null) {
             // SAVE / LOAD: a small lime tag where the group name sits; it fills in, then blinks off
             int tw = small.getAdvance(flash) + 8;
-            int th = 14; // small font is 11 px
+            int th = small.getHeight() + 3;
             int tx = w - PAD - tw;
             int f = flashFrame;
             g.setColor(LIME);
@@ -511,8 +534,8 @@ public final class SynthScreen extends FullScreen {
         g.drawText(msg, PAD, msgY, 0, w - 3 * PAD - gw); // clipped before the group name
 
         // bottom help: two columns, keys bold in orange, what they do in white
-        drawKeys(g, seqPage ? KEYS_LEFT_SEQ : KEYS_LEFT, PAD, helpTop, HELP_KEY);
-        drawKeys(g, KEYS_RIGHT, w / 2 + PAD, helpTop, ACC);
+        drawKeys(g, seqPage ? KEYS_LEFT_SEQ : KEYS_LEFT, helpN, PAD, helpTop, w / 2 - PAD, HELP_KEY);
+        drawKeys(g, KEYS_RIGHT, helpN, w / 2 + PAD, helpTop, w / 2 - 2 * PAD, ACC);
         g.setFont(small);
         // END on the last row of the list, wherever it is on screen
         for (int j = 0; j < vis; j++) {
@@ -570,20 +593,20 @@ public final class SynthScreen extends FullScreen {
         return LOGO[0].length();
     }
 
-    private void drawKeys(Graphics g, String[][] keys, int x, int y, int keyColor) {
+    private void drawKeys(Graphics g, String[][] keys, int n, int x, int y, int colW, int keyColor) {
         int kw = 0;
         g.setFont(keyFont);
         for (int k = 0; k < keys.length; k++) {
             kw = Math.max(kw, keyFont.getAdvance(keys[k][0]));
         }
-        for (int k = 0; k < keys.length; k++) {
+        for (int k = 0; k < keys.length && k < n; k++) {
             int ly = y + k * HELP_LH;
             g.setFont(keyFont);
             g.setColor(keyColor);
             g.drawText(keys[k][0], x, ly);
             g.setFont(labelFont);
             g.setColor(HELP_LABEL);
-            g.drawText(keys[k][1], x + kw + 6, ly);
+            g.drawText(keys[k][1], x + kw + 6, ly, 0, Math.max(0, colW - kw - 6)); // clipped to its column
         }
     }
 
