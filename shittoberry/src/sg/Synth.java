@@ -96,7 +96,7 @@ public final class Synth {
     };
 
     /** The engines offered on screen (the others stay for the probe): simple sources only. */
-    public static final int[] ENGINE_CHOICES = {E_SINE, E_TRI, E_SQUARE, E_SUPER};
+    public static final int[] ENGINE_CHOICES = {E_SINE, E_TRI, E_SQUARE, E_SUPER, E_STACK};
     // CRUSH steps: bit depth and sample rate of classic samplers / trackers / sound cards
     public static final String[] CRUSH_NAMES = {"CLEAN", "AKAI 12", "SB 22k", "SB 11k", "FT 8363", "MOD 4k"};
     private static final int[] CRUSH_BITS = {16, 12, 8, 8, 8, 8};
@@ -154,8 +154,8 @@ public final class Synth {
     // ---- presets: ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP ----
     public static final String[] PRESET_NAMES = {
         "BASIC",
-        "DRIFT",
-        "HALO",
+        "FOG",
+        "CHOIR",
         "TAPE",
         "ALBINO",
         "CASTLE",
@@ -164,15 +164,17 @@ public final class Synth {
         "FALLDANCE",
         "LOFI",
         "7LEAD",
-        "SHIMMER"
+        "SHIMMER",
+        "DRIFT",
+        "HALO"
     };
     public static final int PRESET_MAX = PRESET_NAMES.length - 1;
     // ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP BITS PROG VOICE TUNE REL SPACE SEED
     // lengths are kept so that a chord renders in a few seconds on the 8707 (see test/CpuDemo)
     private static final int[][] PRESETS = {
         {6,60,40,15,2,60,70,0,5,0,0,0,0,0,30,0,0,0,0,30,5,0}, // BASIC - super, one note
-        {8,0,40,45,70,100,100,0,0,9,20,2,1,0,30,0,0,1,0,60,50,0}, // DRIFT - from Andrea's recording '0009 21': soft sine drone, a detuned partner beating slowly, slow swell
-        {0,0,0,45,55,90,100,0,0,66,30,1,1,0,30,0,0,1,0,50,40,0}, // HALO - from Andrea's recording '0001 15': clean sine pad, deep 5.5 Hz vibrato (sidebands -12 dB)
+        {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG - ambient: soft super, slow filter drift
+        {9,95,30,35,60,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
         {0,0,0,45,24,55,100,0,0,35,8,1,1,0,30,0,0,1,0,50,45,0}, // TAPE - from Andrea's 2021 recording: clean sine, slow tape wow (1.6 Hz, +-5 cents), soft fade, room
         {2,55,0,33,3,12,55,0,25,72,8,1,1,0,30,0,0,1,0,30,15,0}, // ALBINO - Andrea's bass: saw + sub, quick decay, a little wobble
         {13,70,80,45,15,30,100,0,0,0,0,0,1,0,30,0,0,1,0,50,40,0}, // CASTLE - Andrea's pad: sine + fourth below + fifth and octave above, slow fade
@@ -181,7 +183,9 @@ public final class Synth {
         {13,35,10,23,8,5,100,0,0,76,12,1,1,0,30,0,0,1,0,40,30,0}, // FALLDANCE - Andrea's pluck: sine + fifth below, 7 Hz vibrato, 1 s
         {1,20,0,18,5,50,45,3,15,20,10,1,1,1,30,0,0,1,0,40,20,0}, // LOFI - urban: SB 11k keys, tape wow
         {13,32,10,45,66,100,100,0,0,72,6,1,1,0,30,0,0,1,0,20,25,0}, // 7LEAD - Andrea's lead: sine + soft fifth below, slow swell, held, vibrato
-        {13,100,60,45,30,15,100,0,0,0,0,0,1,0,30,0,0,1,0,40,50,0} // SHIMMER - Andrea's shimmer: sine + octave at the same level, settles low
+        {13,100,60,45,30,15,100,0,0,0,0,0,1,0,30,0,0,1,0,40,50,0}, // SHIMMER - Andrea's shimmer: sine + octave at the same level, settles low
+        {8,0,40,45,70,100,100,0,0,9,20,2,1,0,30,0,0,1,0,60,50,0}, // DRIFT - from Andrea's recording '0009 21': soft sine drone, a detuned partner beating slowly, slow swell
+        {0,0,0,45,55,90,100,0,0,66,30,1,1,0,30,0,0,1,0,50,40,0} // HALO - from Andrea's recording '0001 15': clean sine pad, deep 5.5 Hz vibrato (sidebands -12 dB)
     };
 
     public static final int MIN_NOTE = 12;
@@ -280,7 +284,7 @@ public final class Synth {
     }
 
     // CHORUS of each preset, by name (rows predate the column): pads get the 80s chorus, the tape one wobbles
-    private static final String CHORUS_ON = "|";
+    private static final String CHORUS_ON = "|FOG|CHOIR|";
     private static final String VIBRATO_ON = "|LOFI|";
 
     // the sound part of a preset, for naming an INT slot after the preset it is closest to
@@ -357,9 +361,9 @@ public final class Synth {
     }
 
     // the orchestrina: which presets can take over a role (by name), so GEN changes instrument musically
-    private static final String ROLE_CHORDS = "|DRIFT|HALO|TAPE|CASTLE|SHIMMER|EPIANO|LOFI|";
+    private static final String ROLE_CHORDS = "|FOG|CHOIR|DRIFT|HALO|TAPE|CASTLE|SHIMMER|EPIANO|LOFI|";
     private static final String ROLE_ARP = "|FALLDANCE|WARP|EPIANO|LOFI|BASIC|SHIMMER|";
-    private static final String ROLE_MELODY = "|7LEAD|WARP|FALLDANCE|EPIANO|HALO|BASIC|";
+    private static final String ROLE_MELODY = "|7LEAD|WARP|FALLDANCE|EPIANO|HALO|CHOIR|BASIC|";
 
     /**
      * GEN orchestrina: another preset for the same role as the current PLAY (chords, arp, melody),
@@ -1105,32 +1109,46 @@ public final class Synth {
         int[] dl = new int[echoSamples()];
         int dp = 0;
         int dLp = 0;
+        // the reverb runs at half the sample rate (every other sample, then interpolated): half
+        // the cost, and the room only loses the top octave, which the comb lowpass dims anyway
         int[][] cb = new int[COMB.length][];
         for (int k = 0; k < COMB.length; k++) {
-            cb[k] = new int[COMB[k] * RATE / RATE_HQ]; // same room size in time at 8 kHz
+            cb[k] = new int[COMB[k] * RATE / RATE_HQ / 2]; // same room size in time at any rate
         }
         int[] cp = new int[COMB.length];
         int[] cLp = new int[COMB.length];
         int[][] ab = new int[ALLPASS.length][];
         for (int k = 0; k < ALLPASS.length; k++) {
-            ab[k] = new int[ALLPASS[k] * RATE / RATE_HQ];
+            ab[k] = new int[Math.max(1, ALLPASS[k] * RATE / RATE_HQ / 2)];
         }
         int[] ap = new int[ALLPASS.length];
         short[] out = new short[total];
-        int passes = loop ? 3 : 1;
-        for (int pass = 0; pass < passes; pass++) {
-            boolean last = pass == passes - 1;
-            for (int i = 0; i < total; i++) {
-                int in = (i < n) ? x[i] : 0;
-                // delay with a lowpass in the feedback: every repeat is darker
-                int del = dl[dp];
-                dLp += (del - dLp) >> 2;
-                dl[dp] = in + ((dLp * dFb) >> 15);
-                if (++dp == dl.length) {
-                    dp = 0;
-                }
-                // reverb
-                int rin = in >> 2;
+        // a loop first runs over its own end (1 s, or twice round a short loop) so the
+        // echoes and the room are already ringing when the real pass starts: the tail wraps
+        // into the head and the loop is seamless, for the price of 1 s instead of whole passes
+        int warm = loop ? (n >= RATE ? RATE : 2 * n) : 0;
+        int wrap = loop ? n : total;
+        int i = loop ? (n - warm % n) % n : 0;
+        int steps = warm + total;
+        int prevIn = 0;
+        int rPrev = 0;
+        int rCur = 0;
+        for (int t = 0; t < steps; t++) {
+            int in = (i < n) ? x[i] : 0;
+            // delay with a lowpass in the feedback: every repeat is darker
+            int del = dl[dp];
+            dLp += (del - dLp) >> 2;
+            dl[dp] = in + ((dLp * dFb) >> 15);
+            if (++dp == dl.length) {
+                dp = 0;
+            }
+            int wet;
+            if ((t & 1) == 0) {
+                prevIn = in;
+                wet = (rPrev + rCur) >> 1;
+            } else {
+                // reverb, one step for two samples
+                int rin = (prevIn + in) >> 3;
                 int acc = 0;
                 for (int k = 0; k < 4; k++) {
                     int[] b = cb[k];
@@ -1152,9 +1170,15 @@ public final class Synth {
                     }
                     acc = y;
                 }
-                if (last) {
-                    out[i] = (short) sat(((in * dry) >> 15) + ((del * dWet) >> 15) + ((acc * rWet) >> 15));
-                }
+                rPrev = rCur;
+                rCur = acc;
+                wet = rCur;
+            }
+            if (t >= warm) {
+                out[i] = (short) sat(((in * dry) >> 15) + ((del * dWet) >> 15) + ((wet * rWet) >> 15));
+            }
+            if (++i == wrap) {
+                i = 0;
             }
         }
         return out;
@@ -1504,6 +1528,169 @@ public final class Synth {
         return o;
     }
 
+    // ------------------------------------------------------------------ ARM: long loops from short tiles
+
+    /** Set only while a tile renders: the length every oscillator must fit whole cycles into. */
+    private static int tileN;
+
+    /** inc (32-bit phase step) rounded so it makes a whole number of cycles (even if asked) in n samples. */
+    private static int whole(int inc, int n, boolean even) {
+        long c = ((long) inc & 0xFFFFFFFFL) * n;
+        long cyc = even ? (((c + (1L << 32)) >> 33) << 1) : ((c + (1L << 31)) >> 32);
+        if (cyc < 1) {
+            cyc = even ? 2 : 1;
+        }
+        return (int) ((cyc << 32) / n);
+    }
+
+    /** Samples per half beat at BPM (the ARM grid). */
+    public static int halfSamples() {
+        return RATE * 30 / BPM;
+    }
+
+    /**
+     * Tile length for one voice of a bar-long loop: 1/2, 1, 2 or 4 beats, the shortest where rounding
+     * the pitch to whole cycles moves it by at most ~3 cents and the LFO by at most 25%.
+     * 0 = this engine is not periodic (noise, pluck, zap): render it the old way.
+     */
+    private static int tileFor(int f100, int[] p, int beat) {
+        int eng = p[P_ENGINE];
+        if (eng == E_NOISE || eng == E_PLUCK || eng == E_ZAP) {
+            return 0;
+        }
+        boolean even = (eng == E_SAW && p[P_TIMBRE] > 0) || eng == E_DRONE;
+        boolean lfo = p[P_LFO_DEPTH] > 0 && p[P_LFO_DEST] != 0;
+        int lfoHz100 = 5 + p[P_LFO_RATE] * p[P_LFO_RATE] / 8;
+        int half = beat / 2;
+        for (int m = 1; m < 8; m <<= 1) {
+            int lv = m * half;
+            // cycles x1000 of the note in lv samples, and the rounding error in 1/1000 cycle
+            long c1000 = (long) f100 * lv * 10 / RATE;
+            long unit = even ? 2000 : 1000;
+            long err = c1000 % unit;
+            if (err > unit / 2) {
+                err = unit - err;
+            }
+            // cents ~ 1731 x relative error: keep it under 3 cents
+            boolean pitchOk = err * 1731 <= 3 * c1000;
+            boolean lfoOk = true;
+            if (lfo) {
+                long l1000 = (long) lfoHz100 * lv * 10 / RATE;
+                long r = (l1000 + 500) / 1000 * 1000;
+                if (r < 1000) {
+                    r = 1000;
+                }
+                long d = r > l1000 ? r - l1000 : l1000 - r;
+                // a slow drift (under one cycle in two beats) becomes one cycle per tile: the old
+                // 1.3 s loops cut it about as often, and it keeps the cost down
+                lfoOk = d * 4 <= l1000 || (m >= 4 && l1000 < 1000);
+            }
+            if (pitchOk && lfoOk) {
+                return lv;
+            }
+        }
+        return 4 * beat;
+    }
+
+    /** One exactly periodic voice of lv samples (the filter has settled before the tile starts). */
+    private static short[] voiceTile(int f100, int[] p, int lv) {
+        int warm = RATE / 20;
+        short[] raw = new short[lv + warm];
+        tileN = lv;
+        try {
+            synth(f100, p, lv + warm, true, raw);
+        } finally {
+            tileN = 0;
+        }
+        short[] o = new short[lv];
+        System.arraycopy(raw, warm, o, 0, lv);
+        return o;
+    }
+
+    /**
+     * Dry bar-long loop of a NOTE or CHORD (ARM): each voice is a short exact tile (1-4 beats)
+     * repeated over the bar, so the loop is a whole bar at the cost of about one beat per voice.
+     */
+    private static short[] barDry(int base, int[] p, int bar, int beat) {
+        int mode = p[P_PLAY];
+        int[][] f = plan(base, p, true);
+        int[] tones = f[0];
+        int[] mix = new int[bar];
+        for (int k = 0; k < tones.length; k++) {
+            int fz = (mode == PLAY_NOTE) ? tones[k] : detune(tones[k]);
+            int off = (mode == PLAY_NOTE) ? 0 : strum(tones[k], beat);
+            int lv = tileFor(fz, p, beat);
+            short[] t = (lv > 0) ? voiceTile(fz, p, lv) : voice(fz, p, lv = beat, true);
+            int j = 0;
+            int pos = off;
+            for (int i = 0; i < bar; i++) {
+                mix[pos] += t[j];
+                if (++j == lv) {
+                    j = 0;
+                }
+                if (++pos == bar) {
+                    pos = 0;
+                }
+            }
+        }
+        if (mode == PLAY_NOTE) {
+            short[] o = new short[bar];
+            for (int i = 0; i < bar; i++) {
+                o[i] = (short) sat(mix[i]);
+            }
+            return o;
+        }
+        return level(mix, tones.length);
+    }
+
+    /** Synth samples one ARM step costs (for the loader and the CPU budget). */
+    public static int armWork(int[] p) {
+        int beat = 2 * halfSamples();
+        int mode = p[P_PLAY];
+        if (mode != PLAY_NOTE && mode != PLAY_CHORD) {
+            return workSamples(p, true);
+        }
+        int v = (mode == PLAY_NOTE) ? 1 : chordVoices(p);
+        // about one beat per voice on average, plus the bar (and 1 s) through chorus and space
+        return v * (beat + RATE / 20) + 3 * beat;
+    }
+
+    /**
+     * One ARM step as a WAV of exactly `halves` half beats: a bar-long seamless loop (or the arp
+     * pattern) repeated to the length, with 10 ms fades at both ends so a change of player never
+     * clicks. If the next step is late the player loops it and it still fades in and out.
+     */
+    public static byte[] playArm(int f100, int[] p, int halves) {
+        int base = clampF(f100);
+        int half = halfSamples();
+        int beat = 2 * half;
+        int bar = 4 * beat;
+        int mode = p[P_PLAY];
+        progDone = 0;
+        progTotal = Math.max(1, armWork(p));
+        short[] lp;
+        if (mode == PLAY_NOTE || mode == PLAY_CHORD) {
+            lp = level(space(chorus(barDry(base, p, bar, beat), p, true), p, true));
+        } else {
+            lp = renderPcm(base, p, true);
+        }
+        int n = Math.max(1, halves) * half;
+        short[] out = new short[n];
+        int j = 0;
+        for (int i = 0; i < n; i++) {
+            out[i] = lp[j];
+            if (++j == lp.length) {
+                j = 0;
+            }
+        }
+        int fade = Math.min(RATE / 100, n / 4);
+        for (int i = 0; i < fade; i++) {
+            out[i] = (short) (out[i] * i / fade);
+            out[n - 1 - i] = (short) (out[n - 1 - i] * i / fade);
+        }
+        return toWav(out);
+    }
+
     // ------------------------------------------------------------------ the oscillator core
 
     private static void synth(int f100, int[] p, int n, boolean loop, short[] out) {
@@ -1525,10 +1712,19 @@ public final class Synth {
             atk = n / 2;
         }
 
-        final int inc = (int) (((long) f100 << 32) / (RATE * 100L));
+        int inc = (int) (((long) f100 << 32) / (RATE * 100L));
+        final int tn = tileN;
+        if (tn > 0) {
+            // tile mode: every oscillator makes a whole number of cycles in tn samples, so the
+            // voice repeats exactly every tn samples (a seamless loop with no crossfade)
+            inc = whole(inc, tn, (eng == E_SAW && timbre > 0) || eng == E_DRONE);
+        }
 
         final int lfoHz100 = 5 + p[P_LFO_RATE] * p[P_LFO_RATE] / 8;
-        final int lfoInc = (int) (((long) lfoHz100 << 32) / (RATE * 100L));
+        int lfoInc = (int) (((long) lfoHz100 << 32) / (RATE * 100L));
+        if (tn > 0) {
+            lfoInc = whole(lfoInc, tn, false);
+        }
         int lfoPh = 0;
 
         // ---- per-engine setup
@@ -1651,6 +1847,10 @@ public final class Synth {
             default:
                 break;
         }
+        if (tn > 0) {
+            inc2 = (inc2 == 0) ? 0 : whole(inc2, tn, false);
+            inc3 = (inc3 == 0) ? 0 : whole(inc3, tn, false);
+        }
 
         // ---- filter / envelope setup
         final boolean useLp = cutoff < 100 || lfoDest == 2;
@@ -1660,8 +1860,12 @@ public final class Synth {
         int y2 = 0;
         final int crushShift = 16 - CRUSH_BITS[crush];
         // sample-rate step: a new value every RATE / hz samples (fractional, 16.16), none above RATE
-        final int crushInc = (CRUSH_HZ[crush] == 0 || CRUSH_HZ[crush] >= RATE) ? 0
+        int crushIncQ = (CRUSH_HZ[crush] == 0 || CRUSH_HZ[crush] >= RATE) ? 0
                 : (int) (((long) CRUSH_HZ[crush] << 16) / RATE);
+        if (tn > 0 && crushIncQ > 0) {
+            crushIncQ = (int) ((((long) crushIncQ * tn + 32768) >> 16 << 16) / tn);
+        }
+        final int crushInc = crushIncQ;
         int cAcc = 0x10000;
         int cHeld = 0;
         final int driveGain = 256 + drive * 12;
