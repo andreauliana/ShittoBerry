@@ -938,10 +938,11 @@ public final class Synth {
     }
 
     /**
-     * CHORUS (mono, like an 80s poly's chorus summed to one jack): the mix plus a copy delayed
-     * 12 +-4 ms by a slow 0.6 Hz triangle, so the two beat softly. VIBRATO: only the copy,
-     * 5 +-2 ms at 5.5 Hz, so the pitch wobbles. One cheap pass; the LFO makes a whole number of
-     * cycles over the sound and loops read round, so a HOLD loop stays seamless.
+     * CHORUS (mono, like an 80s poly's chorus summed to one jack): the dry sound plus TWO copies,
+     * delayed 10 +-3 ms and 14 +-3 ms by slow triangles in opposite phase (0.7 Hz), so one copy
+     * goes sharp while the other goes flat: a wide, lush shimmer instead of a single beating.
+     * VIBRATO: only one copy, 5 +-2 ms at 5.5 Hz, so the pitch wobbles. One cheap pass; the LFO
+     * makes a whole number of cycles over the sound and loops read round, so loops stay seamless.
      */
     private static short[] chorus(short[] x, int[] p, boolean loop) {
         int m = p[P_CHORUS];
@@ -953,9 +954,10 @@ public final class Synth {
         if (n < 64) {
             return x;
         }
-        int hz100 = vib ? 550 : 60;
-        int base = (RATE * (vib ? 5 : 12) / 1000) << 8;  // Q8 samples
-        int dep = (RATE * (vib ? 2 : 4) / 1000) << 8;
+        int hz100 = vib ? 550 : 70;
+        int base = (RATE * (vib ? 5 : 10) / 1000) << 8;  // Q8 samples
+        int base2 = (RATE * 14 / 1000) << 8;
+        int dep = (RATE * (vib ? 2 : 3) / 1000) << 8;
         long cycles = ((long) n * hz100 + RATE * 50L) / (RATE * 100L);
         if (cycles < 1) {
             cycles = 1;
@@ -967,13 +969,15 @@ public final class Synth {
             int t = ph >>> 16;
             int lfo = (t < 32768) ? (t * 2 - 32768) : (98303 - t * 2); // +-32767
             ph += inc;
-            int d = base + (int) (((long) dep * lfo) >> 15);
-            int j = i - (d >> 8);
-            int fr = d & 255;
-            int a = tap(x, j, loop);
-            int b = tap(x, j - 1, loop);
-            int wet = a + (((b - a) * fr) >> 8);
-            int o = vib ? wet : ((x[i] + wet) * 5) >> 3; // dry + wet at 0.625 each
+            int wet = delayTap(x, i, base + (int) (((long) dep * lfo) >> 15), loop);
+            int o;
+            if (vib) {
+                o = wet;
+            } else {
+                // second copy, opposite phase: dry 0.5 + two copies at 0.375 each
+                int wet2 = delayTap(x, i, base2 - (int) (((long) dep * lfo) >> 15), loop);
+                o = (x[i] * 4 + wet * 3 + wet2 * 3) >> 3;
+            }
             if (o > 32767) {
                 o = 32767;
             } else if (o < -32767) {
@@ -984,6 +988,15 @@ public final class Synth {
         return y;
     }
 
+    /** x read d (Q8 samples) before i, linearly interpolated. */
+    private static int delayTap(short[] x, int i, int d, boolean loop) {
+        int j = i - (d >> 8);
+        int fr = d & 255;
+        int a = tap(x, j, loop);
+        int b = tap(x, j - 1, loop);
+        return a + (((b - a) * fr) >> 8);
+    }
+
     private static int tap(short[] x, int j, boolean loop) {
         if (j >= 0) {
             return x[j];
@@ -992,11 +1005,10 @@ public final class Synth {
     }
 
     /**
-     * Evens out the level of every render: a gentle limiter first tames the loud hits (above
-     * LIMIT_T the excess counts 1/4), then quiet renders are brought up to about -3 dB (at most
-     * 3x) and loud, dense ones (high average level) are brought down, so no sound jumps out.
+     * Evens out the level of every render with ONE clean gain (no limiter, no clipping: a knee on
+     * every peak bent pure sines into a buzzy, "crushed" sound): quiet renders come up to about
+     * -3 dB (at most 3x), loud, dense ones (high average level) go down, so no sound jumps out.
      */
-    private static final int LIMIT_T = 16000;
     private static final int TARGET_PEAK = 23000;
     private static final int MAX_RMS = 6500;
 
@@ -1008,10 +1020,6 @@ public final class Synth {
             int a = pcm[i];
             if (a < 0) {
                 a = -a;
-            }
-            if (a > LIMIT_T) {
-                a = LIMIT_T + ((a - LIMIT_T) >> 2); // soft knee: the loud part at 1/4
-                pcm[i] = (short) (pcm[i] < 0 ? -a : a);
             }
             if (a > pk) {
                 pk = a;
@@ -1058,12 +1066,14 @@ public final class Synth {
         return r;
     }
 
-    // reverb: 4 parallel combs and 2 allpasses, all prime lengths (no common echoes), 16 kHz
-    private static final int[] COMB = {557, 593, 641, 677};
-    private static final int[] ALLPASS = {223, 79};
+    // reverb: 4 parallel combs (70-85 ms: a hall, not a box) and 2 allpasses, all prime lengths
+    // (no common echoes), in samples at 16 kHz
+    private static final int[] COMB = {1117, 1187, 1277, 1361};
+    private static final int[] ALLPASS = {347, 113};
 
     /**
-     * SPACE: a small reverb plus a darker and darker dotted-1/8 delay at BPM, one knob for both.
+     * SPACE: a reverb plus a darker and darker dotted-1/8 delay at BPM, one knob for both:
+     * 0 = dry, 50 = a clear room and echo, 100 = mostly wet (the dry sound at under half).
      * One pass over the finished mono mix, so it costs little next to the oscillators.
      * HOLD loops run it three times round, so the tail wraps into the loop without a gap.
      */
@@ -1072,13 +1082,16 @@ public final class Synth {
         if (s == 0) {
             return x;
         }
+        // a curve that opens up early: 10 -> 32, 30 -> 55, 60 -> 77, 100 -> 100, so the low
+        // and middle of the knob are already a clear room (they were barely audible before)
+        s = isqrt(s * 100);
         // the delay comes forward in the upper half: more level and more repeats above 50%
         final int hi = s > 50 ? s - 50 : 0;
         final int dFb = 8000 + s * 120 + hi * 70;  // delay feedback x/32768: 0.24 .. 0.61, 0.71 at 100
         final int dWet = s * 150 + hi * 130;       // delay level: 5 -> 2%, 50 -> 23%, 95 -> 61%
-        final int cFb = 24000 + s * 60;    // comb feedback: 0.74 .. 0.92 (room size)
-        final int rWet = s * 220 - hi * 160; // reverb level: 5 -> 3%, 50 -> 34%, 100 -> 43% (the delay leads up there)
-        final int dry = 32767 - s * 130 - hi * 120; // the dry sound steps back as the space grows (no clipping)
+        final int cFb = 23000 + s * 58;    // comb feedback: 0.70 .. 0.88 (decay ~1 s .. ~4 s)
+        final int rWet = s * 260;          // reverb level: 5 -> 4%, 50 -> 40%, 100 -> 79%
+        final int dry = 32767 - s * 150 - hi * 60; // the dry sound steps back as the space grows: 100 -> 45%
         int n = x.length;
         int total = loop ? n : n + spaceTail(p, false);
         int[] dl = new int[echoSamples()];
@@ -1097,11 +1110,11 @@ public final class Synth {
             ab[k] = new int[Math.max(1, ALLPASS[k] * RATE / RATE_HQ / 2)];
         }
         int[] ap = new int[ALLPASS.length];
-        short[] out = new short[total];
-        // a loop first runs over its own end (1 s, or twice round a short loop) so the
+        int[] acc32 = new int[total];
+        // a loop first runs over its own end (1.5 s, or twice round a short loop) so the
         // echoes and the room are already ringing when the real pass starts: the tail wraps
         // into the head and the loop is seamless, for the price of 1 s instead of whole passes
-        int warm = loop ? (n >= RATE ? RATE : 2 * n) : 0;
+        int warm = loop ? (n >= 2 * RATE ? 3 * RATE / 2 : 2 * n) : 0; // the bigger room needs a longer run-in
         int wrap = loop ? n : total;
         int i = loop ? (n - warm % n) % n : 0;
         int steps = warm + total;
@@ -1123,7 +1136,7 @@ public final class Synth {
                 wet = (rPrev + rCur) >> 1;
             } else {
                 // reverb, one step for two samples
-                int rin = (prevIn + in) >> 3;
+                int rin = (prevIn + in) >> 2;
                 int acc = 0;
                 for (int k = 0; k < 4; k++) {
                     int[] b = cb[k];
@@ -1150,11 +1163,31 @@ public final class Synth {
                 wet = rCur;
             }
             if (t >= warm) {
-                out[i] = (short) sat(((in * dry) >> 15) + ((del * dWet) >> 15) + ((wet * rWet) >> 15));
+                acc32[i] = ((in * dry) >> 15) + ((del * dWet) >> 15) + ((wet * rWet) >> 15);
             }
             if (++i == wrap) {
                 i = 0;
             }
+        }
+        // back to 16 bit with one gain if the sum went over (never clipped: no grit)
+        int pk = 1;
+        for (int k = 0; k < total; k++) {
+            int a = acc32[k] < 0 ? -acc32[k] : acc32[k];
+            if (a > pk) {
+                pk = a;
+            }
+        }
+        int g = pk > 32000 ? (int) (32000L * 65536 / pk) : 65536;
+        // a one-shot tail fades out over its last quarter, so a long room never stops dead
+        int fadeFrom = loop ? total : total - (total - n) / 4;
+        int fadeLen = total - fadeFrom;
+        short[] out = new short[total];
+        for (int k = 0; k < total; k++) {
+            int v = (int) (((long) acc32[k] * g) >> 16);
+            if (k >= fadeFrom && fadeLen > 0) {
+                v = (int) ((long) v * (total - k) / fadeLen);
+            }
+            out[k] = (short) v;
         }
         return out;
     }
@@ -1843,7 +1876,7 @@ public final class Synth {
         final int crushInc = crushIncQ;
         int cAcc = 0x10000;
         int cHeld = 0;
-        final int driveGain = 256 + drive * 12;
+        final int driveGain = 256 + drive * 3; // at most 2.2x into the soft clip (was 4.7x: too hard)
         final int bitShift = p[P_BITS] * 2;
         final int bitHalf = (bitShift == 0) ? 0 : (1 << (bitShift - 1));
 
