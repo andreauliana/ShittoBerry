@@ -61,7 +61,7 @@ public final class SynthScreen extends FullScreen {
     private static final int[] SYNTH_GROUPS = {0, 4, 7};
     private static final String[] SYNTH_GROUP_NAMES = {"SOUND", "ENVELOPE", "FX"};
     // SEQ page: how the sequencer plays from the note you press (presets never touch it)
-    private static final int[] SEQ_ORDER = {Synth.P_PLAY, Synth.P_SCALE, Synth.P_VOICE};
+    private static final int[] SEQ_ORDER = {Synth.P_PLAY, Synth.P_SCALE, Synth.P_VOICE, Synth.P_MOVE};
     private static final int[] SEQ_GROUPS = {0};
     private static final String[] SEQ_GROUP_NAMES = {"SEQ"};
 
@@ -92,7 +92,8 @@ public final class SynthScreen extends FullScreen {
         "DEG",
         "SHAPE",
         "CHORUS: off, 80s chorus, vibrato",
-        "DECAY: time to fall to SUSTAIN"
+        "DECAY: time to fall to SUSTAIN",
+        "MOVE: filter moves by itself (off/light/more)"
     };
 
     // bottom help, always visible: main keys on the left, extra functions on the right
@@ -398,6 +399,10 @@ public final class SynthScreen extends FullScreen {
         int helpTop = h - Math.max(KEYS_LEFT.length, KEYS_RIGHT.length) * HELP_LH - 4;
         int msgY = helpTop - 18;
         int sy = y + 4;
+        final int infoY = sy;
+        if (seqPage) {
+            sy += bigFont.getHeight() + 20; // SEQ: the chord and the key on top, the waves under them
+        }
         int sh = msgY - 4 - sy;
         int mid = sy + sh / 2;
         // waveform, no frame: thin bars (every other pixel, half the drawing work), the peaks in
@@ -423,15 +428,15 @@ public final class SynthScreen extends FullScreen {
             g.setFont(bigFont);
             String big = seqNow != null && genOn ? seqNow : Synth.noteName(lastNote);
             g.setColor(FG);
-            g.drawText(big, PAD, sy + 2);
+            g.drawText(big, PAD, infoY + 2);
             g.setFont(small);
             int k = genOn ? seqKey : lastNote;
             g.setColor(ACC2);
             g.drawText("KEY " + Synth.keyName(k) + " " + Synth.SCALE_NAMES[p[Synth.P_SCALE]] + ":  " + Synth.scaleText(k, p),
-                    PAD, sy + 4 + bigFont.getHeight());
+                    PAD, infoY + 4 + bigFont.getHeight());
             if (!genOn) {
                 g.setColor(HELP_LABEL);
-                g.drawText("stopped: a key starts it again", PAD, sy + 18 + bigFont.getHeight());
+                g.drawText("stopped: a key starts it again", w / 2, infoY + 6);
             }
         } else if (noteWasVisible) {
             g.setFont(bigFont);
@@ -929,6 +934,7 @@ public final class SynthScreen extends FullScreen {
                             q[Synth.P_LENGTH] = Math.min(q[Synth.P_LENGTH], 15);
                         }
                     } else {
+                        walk.moveFilter(p, q); // only if MOVE is on (SEQ page): the filter breathes
                         if (mode == Synth.PLAY_CHORD || mode == Synth.PLAY_PROG) {
                             // chord by chord: the walk IS the progression (diatonic, in the walk's key).
                             // PROG gives each chord a colour (sus, add9, 6...), CHORD keeps it plain.
@@ -1265,7 +1271,7 @@ public final class SynthScreen extends FullScreen {
             return;
         }
         int max = Synth.PARAM_MAX[i];
-        if (i == Synth.P_SCALE || i == Synth.P_VOICE || i == Synth.P_CRUSH || i == Synth.P_CHORUS) {
+        if (i == Synth.P_SCALE || i == Synth.P_VOICE || i == Synth.P_CRUSH || i == Synth.P_CHORUS || i == Synth.P_MOVE) {
             // lists go round: after the last value comes the first again
             p[i] = (p[i] + (delta > 0 ? 1 : -1) + max + 1) % (max + 1);
             return;
@@ -1313,7 +1319,7 @@ public final class SynthScreen extends FullScreen {
 
     private static boolean PARAM_FINE(int i) {
         return i == PRESET_ROW || i == Synth.P_BITS || i == Synth.P_ENGINE || i == Synth.P_LFO_DEST || i == Synth.P_PLAY || i == Synth.P_SCALE
-                || i == Synth.P_VOICE || i == Synth.P_TUNE || i == Synth.P_CRUSH || i == Synth.P_CHORUS;
+                || i == Synth.P_VOICE || i == Synth.P_TUNE || i == Synth.P_CRUSH || i == Synth.P_CHORUS || i == Synth.P_MOVE;
     }
 
     /** On-device probe: free RAM, audio outputs, and render time of every engine (note C4). */

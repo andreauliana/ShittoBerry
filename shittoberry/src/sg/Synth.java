@@ -77,8 +77,9 @@ public final class Synth {
     public static final int P_DEG = 22;     // hidden: chords start on scale degree P_DEG - 7 (GEN walks it)
     public static final int P_SHAPE = 23;   // hidden: colour of a CHORD (ARM walks it), 0 = plain
     public static final int P_DTIME = 25;   // DECAY on screen: how fast it falls to SUSTAIN, 20 ms .. 2 s; 100 = over the whole note (the old shape)
-    public static final int P_CHORUS = 24;  // OFF / CHORUS / VIBRATO: a short modulated delay on the mix
-    public static final int NPARAMS = 26;
+    public static final int P_CHORUS = 24;
+    public static final int P_MOVE = 26;    // SEQ page: light automatic filter moves per step, OFF / LIGHT / MORE  // OFF / CHORUS / VIBRATO: a short modulated delay on the mix
+    public static final int NPARAMS = 27;
 
     /** Base tempo: PROG chords snap to half beats, ECHO is a dotted eighth, GEN keeps the grid. */
     public static final int BPM = 85;
@@ -90,10 +91,10 @@ public final class Synth {
     public static final String[] PARAM_NAMES = {
         "ENGINE", "TONE", "COLOR", "LENGTH", "ATTACK", "SUSTAIN", "CUTOFF", "CRUSH", "DRIVE",
         "LFO RATE", "LFO DEPTH", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS",
-        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE", "CHORUS", "DECAY"
+        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE", "CHORUS", "DECAY", "MOVE"
     };
     public static final int[] PARAM_MAX = {
-        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3, 2, 100
+        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3, 2, 100, 2
     };
 
     /** The engines offered on screen (the others stay for the probe): simple sources only. */
@@ -103,6 +104,7 @@ public final class Synth {
     private static final int[] CRUSH_BITS = {16, 12, 8, 8, 8, 8};
     private static final int[] CRUSH_HZ = {0, 0, 22050, 11025, 8363, 4181};
     public static final String[] CHORUS_NAMES = {"OFF", "CHORUS", "VIBRATO"};
+    public static final String[] MOVE_NAMES = {"OFF", "LIGHT", "MORE"};
     public static final String[] LFO_DEST_NAMES = {"OFF", "PITCH", "CUTOFF", "AMP", "TIMBRE"};
     public static final int PLAY_NOTE = 0;
     public static final int PLAY_CHORD = 1;
@@ -336,7 +338,7 @@ public final class Synth {
     }
 
     // what a preset does NOT change: the harmony stays the one you chose
-    private static final int[] HARMONY = {P_PLAY, P_SCALE, P_VOICE, P_PROG, P_SEED, P_DEG, P_SHAPE};
+    private static final int[] HARMONY = {P_PLAY, P_SCALE, P_VOICE, P_PROG, P_SEED, P_DEG, P_SHAPE, P_MOVE};
 
     /**
      * Loads only the sound of preset idx (engine, tone, envelope, filter, FX, tuning colour):
@@ -462,6 +464,8 @@ public final class Synth {
                 return CRUSH_NAMES[p[i]];
             case P_CHORUS:
                 return CHORUS_NAMES[p[i]];
+            case P_MOVE:
+                return MOVE_NAMES[p[i]];
             case P_LFO_DEST:
                 return LFO_DEST_NAMES[p[i]];
             case P_PLAY:

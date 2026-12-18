@@ -218,6 +218,24 @@ public final class Gen {
     }
 
     /**
+     * MOVE (SEQ page, optional): the filter of the next step moves by sqrt2 / sqrt3 / phi around
+     * the CUTOFF you set; LIGHT = a third of the way, MORE = the whole proportion. Only this
+     * step's copy changes: your CUTOFF on the SYNTH page stays as it is.
+     */
+    public void moveFilter(int[] base, int[] q) {
+        int amt = base[Synth.P_MOVE];
+        if (amt <= 0) {
+            return;
+        }
+        int c = FORM[pick(FORM_W)];
+        if (amt == 1) {
+            c = 10000 + (c - 10000) / 3;
+        }
+        q[Synth.P_CUTOFF] = clamp((int) ((long) base[Synth.P_CUTOFF] * c / 10000), 15, 100);
+        move = move + " cut x" + c;
+    }
+
+    /**
      * How long the next ARM step holds, in half beats: 8 (two bars of 2/4... one bar of 4/4)
      * stretched by 1, sqrt2, sqrt3 or phi, so 8 to 14 half beats (2.8 to 4.9 s at 85 BPM).
      * The step's loop repeats until then.
@@ -228,6 +246,10 @@ public final class Gen {
     }
 
     private static final int[] HOLD_W = {5, 5, 4, 5, 0, 0, 0};
+
+    private static int clamp(int v, int lo, int hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
+    }
 
     /** Folds by octaves into home/2 .. home*2. */
     private int fold(int x) {
