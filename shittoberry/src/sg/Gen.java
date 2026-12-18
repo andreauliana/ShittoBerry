@@ -10,7 +10,7 @@ import java.util.Random;
  *   simpler ratios more often (weights are primes too), and the result is SNAPPED to the
  *   nearest note of the chosen scale, so it is always in key and usable for pop / R&B.
  * - TIME AND FORM: sqrt2, sqrt3 (Winchester) and the golden section phi, as equals. They stretch how
- *   long each event lasts (always whole half beats at 85 BPM), so the carpet breathes without
+ *   long each event lasts (always whole half beats at the tempo, 85 BPM unless changed), so the carpet breathes without
  *   a regular pattern.
  * - The walk is a SEQUENCER only: it picks notes, chords and time, never the sound. Engine,
  *   envelope, filter and FX stay exactly as the user (or the preset) set them.
@@ -47,6 +47,7 @@ public final class Gen {
     private int keySt;        // the key in equal-tempered semitones from home, -6..+6: never drifts
     private int f;            // current note, frequency x100
     private int deg;          // scale degree of f in the current key
+    private int sinceKey;     // steps since the last key change
     private String move = "start";
     private int prime;        // the prime of this step: the walk climbs the endless list of primes
     private int gap;          // distance to the previous prime (1, 2, 2, 4, 2, 4, 2, 4, 6, 2, 6...)
@@ -199,7 +200,10 @@ public final class Gen {
         int np = nextPrime(prime);
         gap = np - prime;
         prime = np;
-        if (gap * 10 >= bigGap(prime) * KEY_GAP_X10[voices(p)]) {
+        sinceKey++;
+        // a key change only after a phrase of at least 4 steps in the same key
+        if (sinceKey >= 4 && gap * 10 >= bigGap(prime) * KEY_GAP_X10[voices(p)]) {
+            sinceKey = 0;
             // modulation, but only to a close key: a fifth up or down
             // counted in whole semitones from the pressed key, so even after thousands of
             // modulations the key stays exactly on the tuning grid (no comma drift)

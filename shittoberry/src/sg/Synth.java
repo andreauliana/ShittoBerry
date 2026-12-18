@@ -78,11 +78,16 @@ public final class Synth {
     public static final int P_SHAPE = 23;   // hidden: colour of a CHORD (ARM walks it), 0 = plain
     public static final int P_DTIME = 25;   // DECAY on screen: how fast it falls to SUSTAIN, 20 ms .. 2 s; 100 = over the whole note (the old shape)
     public static final int P_CHORUS = 24;
-    public static final int P_MOVE = 26;    // SEQ page: light automatic filter moves per step, OFF / LIGHT / MORE  // OFF / CHORUS / VIBRATO: a short modulated delay on the mix
-    public static final int NPARAMS = 27;
+    public static final int P_MOVE = 26;
+    public static final int P_BPM = 27;     // SEQ page: tempo 85 + n, 85 .. 95 BPM (85 = the reference)    // SEQ page: light automatic filter moves per step, OFF / LIGHT / MORE  // OFF / CHORUS / VIBRATO: a short modulated delay on the mix
+    public static final int NPARAMS = 28;
 
     /** Base tempo: PROG chords snap to half beats, ECHO is a dotted eighth, GEN keeps the grid. */
-    public static final int BPM = 85;
+    public static int BPM = 85;
+    /** The tempo row (SEQ page): 85 BPM + p[P_BPM], 85 .. 95. Call before a render. */
+    public static void useTempo(int[] p) {
+        BPM = 85 + Math.max(0, Math.min(10, p[P_BPM]));
+    }
     /** Echo time: dotted eighth = 3/4 beat, in samples. */
     public static int echoSamples() {
         return RATE * 60 * 3 / (4 * BPM);
@@ -91,10 +96,10 @@ public final class Synth {
     public static final String[] PARAM_NAMES = {
         "ENGINE", "TONE", "COLOR", "LENGTH", "ATTACK", "SUSTAIN", "CUTOFF", "CRUSH", "DRIVE",
         "LFO RATE", "LFO DEPTH", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS",
-        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE", "CHORUS", "DECAY", "MOVE"
+        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE", "CHORUS", "DECAY", "MOVE", "BPM"
     };
     public static final int[] PARAM_MAX = {
-        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3, 2, 100, 2
+        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3, 2, 100, 2, 10
     };
 
     /** The engines offered on screen (the others stay for the probe): simple sources only. */
@@ -338,7 +343,7 @@ public final class Synth {
     }
 
     // what a preset does NOT change: the harmony stays the one you chose
-    private static final int[] HARMONY = {P_PLAY, P_SCALE, P_VOICE, P_PROG, P_SEED, P_DEG, P_SHAPE, P_MOVE};
+    private static final int[] HARMONY = {P_PLAY, P_SCALE, P_VOICE, P_PROG, P_SEED, P_DEG, P_SHAPE, P_MOVE, P_BPM};
 
     /**
      * Loads only the sound of preset idx (engine, tone, envelope, filter, FX, tuning colour):
@@ -466,6 +471,8 @@ public final class Synth {
                 return CHORUS_NAMES[p[i]];
             case P_MOVE:
                 return MOVE_NAMES[p[i]];
+            case P_BPM:
+                return (85 + p[i]) + " BPM";
             case P_LFO_DEST:
                 return LFO_DEST_NAMES[p[i]];
             case P_PLAY:

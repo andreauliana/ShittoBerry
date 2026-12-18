@@ -61,7 +61,7 @@ public final class SynthScreen extends FullScreen {
     private static final int[] SYNTH_GROUPS = {0, 4, 7};
     private static final String[] SYNTH_GROUP_NAMES = {"SOUND", "ENVELOPE", "FX"};
     // SEQ page: how the sequencer plays from the note you press (presets never touch it)
-    private static final int[] SEQ_ORDER = {Synth.P_PLAY, Synth.P_SCALE, Synth.P_VOICE, Synth.P_MOVE};
+    private static final int[] SEQ_ORDER = {Synth.P_PLAY, Synth.P_SCALE, Synth.P_VOICE, Synth.P_MOVE, Synth.P_BPM};
     private static final int[] SEQ_GROUPS = {0};
     private static final String[] SEQ_GROUP_NAMES = {"SEQ"};
 
@@ -93,7 +93,8 @@ public final class SynthScreen extends FullScreen {
         "SHAPE",
         "CHORUS: off, 80s chorus, vibrato",
         "DECAY: time to fall to SUSTAIN",
-        "MOVE: filter moves by itself (off/light/more)"
+        "MOVE: filter moves by itself (off/light/more)",
+        "BPM: tempo, 85 (reference) to 95"
     };
 
     // bottom help, always visible: main keys on the left, extra functions on the right
@@ -638,6 +639,7 @@ public final class SynthScreen extends FullScreen {
     private void trigger() {
         int[] q = new int[Synth.NPARAMS];
         System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
+        Synth.useTempo(q);
         if (genOn) {
             steerRoot = lastNote;
             steerNote = -1;
@@ -913,6 +915,7 @@ public final class SynthScreen extends FullScreen {
                 while (current(g)) {
                     int[] q = new int[Synth.NPARAMS];
                     System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
+                    Synth.useTempo(q); // the BPM row is read live, step by step
                     boolean steered = false;
                     int st = steerNote;
                     if (st >= 0) {
