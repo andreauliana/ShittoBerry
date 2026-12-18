@@ -852,6 +852,13 @@ public final class SynthScreen extends FullScreen {
          */
         private void gen(int n, int g) {
             Gen walk = new Gen(Synth.freq100(n), genSeed);
+            // before the first render: the expected cost of a chord step at the measured speed,
+            // so the opening root note lasts until the first chord is ready
+            int[] est = new int[Synth.NPARAMS];
+            System.arraycopy(p, 0, est, 0, Synth.NPARAMS);
+            est[Synth.P_PLAY] = Synth.PLAY_CHORD;
+            Synth.setRate(Synth.RATE_FAST);
+            long lastRenderMs = (long) Synth.armWork(est) * msPerK / 1000;
             int f = walk.current();
             long endAt = 0;
             int count = 0;
@@ -903,23 +910,29 @@ public final class SynthScreen extends FullScreen {
                             q[Synth.P_SHAPE] = (mode == Synth.PLAY_PROG) ? Synth.shapeOf(q[Synth.P_VOICE], walk.roll(1000)) : 0;
                             // a seamless loop of about 2 s of work on the 8707 whatever the voices (at the
                             // fast 8 kHz rate that is about 4 voice-seconds), ready well before the step ends
-                            int maxMs = 4000 / Synth.chordVoices(q);
-                            q[Synth.P_LENGTH] = Math.max(1, Math.min(q[Synth.P_LENGTH], (maxMs - 100) / 40));
                             renderF = walk.key();
                             chordTxt = Synth.chordName(q, d, q[Synth.P_SHAPE]);
                         }
                     }
+                    // how long this step holds, in half beats on the 85 BPM grid: the first (the root
+                    // alone) one bar's half, then 8-14 (1, sqrt2, sqrt3, phi), and never shorter than
+                    // the last render took, so the next step is ready before this one ends
+                    int half = 30000 / Synth.BPM;
+                    int halves = count == 0 ? 4 : walk.holdHalves();
+                    halves = Math.max(halves, (int) ((lastRenderMs + half - 1) / half) + 1);
                     byte[] out = null;
                     if (audio.needsWav()) {
                         busy = endAt == 0; // loader only for the first note: later ones render while the previous plays
+                        long r0 = System.currentTimeMillis();
                         try {
-                            // loop renders: each step keeps sounding (seamless loop) until the next one
-                            // is ready, so a slow render never leaves a silence
+                            // the whole step in one clip: a bar-long seamless loop repeated to the step's
+                            // length, soft 10 ms edges (no click); it loops by itself if the next is late
                             Synth.setRate(Synth.RATE_FAST); // ARM: quick answer first
-                            out = Synth.playF(renderF, q, true);
+                            out = Synth.playArm(renderF, q, halves);
                         } finally {
                             busy = false;
                         }
+                        lastRenderMs = System.currentTimeMillis() - r0;
                     }
                     int[] sc = null;
                     if (out != null) {
@@ -938,11 +951,6 @@ public final class SynthScreen extends FullScreen {
                         audio.play(Synth.noteOf(renderF), q, true, out);
                         err = audio.error();
                     }
-                    // each step holds a few bars (sqrt2 / sqrt3 / phi long, the loop repeating), at least
-                    // one pass of the loop, on the half-beat grid; the first, the root alone, is shorter
-                    int ms = (int) ((long) Synth.totalSamples(q, true) * 1000 / Synth.RATE);
-                    int half = 30000 / Synth.BPM;
-                    int halves = Math.max((ms + half - 1) / half, count == 0 ? 4 : walk.holdHalves());
                     // keep counting from the previous change while on time, so the changes stay on one
                     // 85 BPM grid (the time a player takes to start is not added up step after step)
                     long now = System.currentTimeMillis();
