@@ -1472,6 +1472,7 @@ public final class SynthScreen extends FullScreen {
             case (char) 8: // DEL: next audio output (WAV / MIDI / TONE)
                 stopSound();
                 hold = false;
+                genOn = false; // the sequence stops too (it would show SEQ ON with no sound)
                 msg = "OUT " + audio.next();
                 break;
             case ' ': // SPACE: SYNTH page <-> SEQ page; entering SEQ starts the sequencer
@@ -1575,7 +1576,9 @@ public final class SynthScreen extends FullScreen {
             int sp = p[Synth.P_SPACE];
             sp = (sp < 25) ? 50 : (sp < 75 ? 95 : 5); // 5% air -> 50% ambient -> 95% extreme -> 5%
             p[Synth.P_SPACE] = sp;
-            trigger();
+            if (!genOn) {
+                trigger(); // SEQ playing: it takes the new SPACE at its next step, no restart
+            }
             msg = "SPACE " + sp + "%" + (sp == 5 ? " air" : (sp == 50 ? " ambient" : " extreme"));
         }
     }

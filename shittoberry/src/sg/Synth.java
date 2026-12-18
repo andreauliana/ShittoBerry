@@ -1118,6 +1118,7 @@ public final class Synth {
         int i = loop ? (n - warm % n) % n : 0;
         int steps = warm + total;
         int prevIn = 0;
+        int wLp = 0;
         int rPrev = 0;
         int rCur = 0;
         for (int t = 0; t < steps; t++) {
@@ -1159,8 +1160,14 @@ public final class Synth {
                 }
                 rPrev = rCur;
                 rCur = acc;
-                wet = rCur;
+                // half rate back to full: the samples in time order (rPrev, then the midpoint to
+                // rCur). Before v2.0 the order zig-zagged back in time, which mirrored every note
+                // to (rate/2 - f): a faint high whistle in every sound with SPACE on.
+                wet = rPrev;
             }
+            // a gentle lowpass on the room: what is left of the mirror images goes too
+            wLp += (wet - wLp) >> 1;
+            wet = wLp;
             if (t >= warm) {
                 acc32[i] = ((in * dry) >> 15) + ((del * dWet) >> 15) + ((wet * rWet) >> 15);
             }
