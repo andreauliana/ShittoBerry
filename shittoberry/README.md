@@ -111,7 +111,7 @@ Lo schermo SYNTH ha il **timbro**, lo schermo SEQ il **motore** che compone dall
 
 | Gruppo | Parametri |
 |---|---|
-| SOUND | PRESET (solo timbro, + i tuoi INT 1-9), ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TONE (0 puro, 100 ricco/nasale), CUTOFF |
+| SOUND | PRESET (solo timbro, + i tuoi INT 1-9), ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TONE (0 puro, 100 ricco/nasale), CUTOFF, RESO (risonanza leggera del filtro, facoltativa: 0 di base e in tutti i preset, si sente con CUTOFF sotto 100, non fischia mai) |
 | ENVELOPE | ATTACK (entrata: passi fini fino a 125 ms a metà corsa, poi fino a 2 s a 100 per i gonfiamenti lenti), RELEASE (coda finale), LENGTH (durata della nota suonata a mano; in SEQ la durata la decide la sequenza). Il sustain è sempre pieno: niente DECAY/SUSTAIN a schermo (i preset tengono la loro forma interna) |
 | FX | SPACE (riverbero da sala, combs 70-85 ms, + delay puntato 1/8 a 85 BPM; la manopola apre presto: 30 è già una stanza chiara, 100 è quasi tutto effetto), CHORUS (`OFF`, `CHORUS` anni 80 in mono: due copie ritardate 10 e 14 ms ±3 ms a 0,7 Hz in fase opposta; `VIBRATO`: 5,5 Hz), DRIVE (saturazione morbida, al massimo 2,2x), CRUSH, LFO RATE / DEPTH |
 | SEQ (schermo a parte, nomi in verde) | PLAY (`NOTE` `CHORD` `ARP`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5), BPM (85 di riferimento, fino a 95: tutto segue il tempo, passi, delay e arpeggio), MOVE (`OFF` `LIGHT` `MORE`: a ogni passo il filtro si muove da solo per √2, √3, φ intorno al tuo CUTOFF; LIGHT = un terzo del movimento. Spento di base; il tuo CUTOFF su SYNTH non cambia) |

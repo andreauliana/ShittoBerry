@@ -53,12 +53,12 @@ public final class SynthScreen extends FullScreen {
     private static final int PRESET_ROW = -1; // first row of the list: the preset, chosen with B / N or the wheel
     // SYNTH page: SOUND + FX, the timbre (what a preset sets)
     private static final int[] SYNTH_ORDER = {
-        PRESET_ROW, Synth.P_ENGINE, Synth.P_TIMBRE, Synth.P_CUTOFF,
+        PRESET_ROW, Synth.P_ENGINE, Synth.P_TIMBRE, Synth.P_CUTOFF, Synth.P_RESO,
         Synth.P_ATTACK, Synth.P_RELEASE, Synth.P_LENGTH,
         // FX: in the queue, after the synth, on the whole sound (chords and sequence too)
         Synth.P_CHORUS, Synth.P_SPACE, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH
     };
-    private static final int[] SYNTH_GROUPS = {0, 4, 7};
+    private static final int[] SYNTH_GROUPS = {0, 5, 8};
     private static final String[] SYNTH_GROUP_NAMES = {"SOUND", "ENVELOPE", "FX"};
     // SEQ page: how the sequencer plays from the note you press (presets never touch it)
     private static final int[] SEQ_ORDER = {Synth.P_PLAY, Synth.P_SCALE, Synth.P_VOICE, Synth.P_MOVE, Synth.P_BPM};
@@ -94,7 +94,8 @@ public final class SynthScreen extends FullScreen {
         "CHORUS: off, 80s chorus, vibrato",
         "DECAY: time to fall to SUSTAIN",
         "MOVE: filter moves by itself (off/light/more)",
-        "BPM: tempo, 85 (reference) to 95"
+        "BPM: tempo, 85 (reference) to 95",
+        "RESO: filter resonance (with CUTOFF < 100)"
     };
 
     // bottom help, always visible: main keys on the left, extra functions on the right

@@ -79,8 +79,9 @@ public final class Synth {
     public static final int P_DTIME = 25;   // DECAY on screen: how fast it falls to SUSTAIN, 20 ms .. 2 s; 100 = over the whole note (the old shape)
     public static final int P_CHORUS = 24;
     public static final int P_MOVE = 26;
-    public static final int P_BPM = 27;     // SEQ page: tempo 85 + n, 85 .. 95 BPM (85 = the reference)    // SEQ page: light automatic filter moves per step, OFF / LIGHT / MORE  // OFF / CHORUS / VIBRATO: a short modulated delay on the mix
-    public static final int NPARAMS = 28;
+    public static final int P_BPM = 27;
+    public static final int P_RESO = 28;    // filter resonance, 0 .. 100 (light: never self-oscillates)     // SEQ page: tempo 85 + n, 85 .. 95 BPM (85 = the reference)    // SEQ page: light automatic filter moves per step, OFF / LIGHT / MORE  // OFF / CHORUS / VIBRATO: a short modulated delay on the mix
+    public static final int NPARAMS = 29;
 
     /** Base tempo: PROG chords snap to half beats, ECHO is a dotted eighth, GEN keeps the grid. */
     public static int BPM = 85;
@@ -96,10 +97,10 @@ public final class Synth {
     public static final String[] PARAM_NAMES = {
         "ENGINE", "TONE", "COLOR", "LENGTH", "ATTACK", "SUSTAIN", "CUTOFF", "CRUSH", "DRIVE",
         "LFO RATE", "LFO DEPTH", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS",
-        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE", "CHORUS", "DECAY", "MOVE", "BPM"
+        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE", "CHORUS", "DECAY", "MOVE", "BPM", "RESO"
     };
     public static final int[] PARAM_MAX = {
-        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3, 2, 100, 2, 10
+        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3, 2, 100, 2, 10, 100
     };
 
     /** The engines offered on screen (the others stay for the probe): simple sources only. */
@@ -305,6 +306,9 @@ public final class Synth {
             String k = "|" + PRESET_NAMES[idx] + "|";
             p[P_CHORUS] = CHORUS_ON.indexOf(k) >= 0 ? 1 : (VIBRATO_ON.indexOf(k) >= 0 ? 2 : 0);
         }
+        if (n <= P_RESO) {
+            p[P_RESO] = 0; // presets: no resonance (they sound as they always did)
+        }
         if (n <= P_DTIME) {
             p[P_DTIME] = 100; // decay over the whole note: every preset sounds as it always did
         }
@@ -371,6 +375,7 @@ public final class Synth {
         p[P_ATTACK] = rnd(r, 0, 30);
         p[P_DECAY] = rnd(r, 0, 100);
         p[P_DTIME] = rnd(r, 20, 100);
+        p[P_RESO] = (rnd(r, 0, 2) == 0) ? rnd(r, 0, 100) : 0;
         p[P_CUTOFF] = rnd(r, 25, 100);
         p[P_CRUSH] = (rnd(r, 0, 3) == 0) ? rnd(r, 1, 5) : 0;
         p[P_DRIVE] = (rnd(r, 0, 2) == 0) ? rnd(r, 10, 100) : 0;
@@ -1912,6 +1917,8 @@ public final class Synth {
         final boolean useLp = cutoff < 100 || lfoDest == 2;
         final int kBase = 4 + cutoff * cutoff * 251 / 10000;
         final int kRate = 256 * RATE_HQ / RATE; // 256 at 16 kHz, 512 at 8 kHz
+        // RESO: feedback of the band (y1 - y2) into the first pole, q up to 0.85 (a light peak)
+        final int q8 = p[P_RESO] * 218 / 100;
         int y1 = 0;
         int y2 = 0;
         final int crushShift = 16 - CRUSH_BITS[crush];
@@ -2148,9 +2155,22 @@ public final class Synth {
                 } else if (k > 255) {
                     k = 255;
                 }
-                y1 += ((s - y1) * k) >> 8;
-                y2 += ((y1 - y2) * k) >> 8;
-                s = y2;
+                if (q8 == 0) {
+                    y1 += ((s - y1) * k) >> 8;
+                    y2 += ((y1 - y2) * k) >> 8;
+                    s = y2;
+                } else {
+                    if (k > 250) {
+                        k = 250;
+                    }
+                    int fb = q8 + q8 * 256 / (256 - k); // fb = q + q / (1 - f): the peak stays steady
+                    if (fb > 1024) {
+                        fb = 1024;
+                    }
+                    y1 += (k * (s - y1 + ((fb * (y1 - y2)) >> 8))) >> 8;
+                    y2 += ((y1 - y2) * k) >> 8;
+                    s = sat(y2);
+                }
             }
 
             // ---- drive (cubic soft clip)
