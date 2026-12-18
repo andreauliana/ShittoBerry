@@ -1,0 +1,4 @@
+package javax.microedition.media;
+public class Manager { public static java.util.Vector LOG=new java.util.Vector();
+ public static Player createPlayer(java.io.InputStream in,String t) throws Exception{ final int n=in.available(); return new Player(){ int loops=1; public void realize(){} public void prefetch(){} public void start(){ LOG.addElement("start "+n+" bytes loop="+loops);} public void stop(){} public void close(){} public void deallocate(){} public void setLoopCount(int c){loops=c;} public Control getControl(String s){return new javax.microedition.media.control.VolumeControl(){public int setLevel(int l){return l;}};} public int getState(){return STARTED;} public long setMediaTime(long t){return t;} public void addPlayerListener(PlayerListener l){} }; }
+ public static String[] getSupportedContentTypes(String p){return new String[]{"audio/x-wav","audio/midi"};} public static void playTone(int n,int d,int v){} }

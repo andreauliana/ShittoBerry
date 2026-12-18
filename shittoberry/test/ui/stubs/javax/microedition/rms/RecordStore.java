@@ -1,0 +1,3 @@
+package javax.microedition.rms;
+public class RecordStore { static java.util.Vector R=new java.util.Vector(); static RecordStore S=new RecordStore();
+ public static RecordStore openRecordStore(String n,boolean c){return S;} public int getNumRecords(){return R.size();} public byte[] getRecord(int i){return (byte[])R.elementAt(i-1);} public void setRecord(int i,byte[] b,int o,int n){byte[] c=new byte[n];System.arraycopy(b,o,c,0,n);R.setElementAt(c,i-1);} public int addRecord(byte[] b,int o,int n){byte[] c=new byte[n];System.arraycopy(b,o,c,0,n);R.addElement(c);return R.size();} public void closeRecordStore(){} public int getNextRecordID(){return R.size()+1;} }
