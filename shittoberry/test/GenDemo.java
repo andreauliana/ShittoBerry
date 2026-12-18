@@ -63,29 +63,6 @@ public class GenDemo {
             fo.close();
             System.out.println("GEN " + Synth.TUNE_NAMES[tune] + ": " + moves);
         }
-        // GEN (ALT+G) is a sequencer: it may change PLAY / VOICES / SHAPE, never the sound
-        int[] seqOnly = {Synth.P_PLAY, Synth.P_VOICE, Synth.P_SHAPE};
-        java.util.Random rr = new java.util.Random(5);
-        for (int pr = 0; pr <= Synth.PRESET_MAX; pr++) {
-            for (int t = 0; t < 50; t++) {
-                int[] pa = new int[Synth.NPARAMS];
-                Synth.loadPreset(pa, pr);
-                int[] c = pa.clone();
-                Synth.solution(c, rr);
-                for (int k = 0; k < Synth.NPARAMS; k++) {
-                    boolean seq = false;
-                    for (int j = 0; j < seqOnly.length; j++) {
-                        seq |= seqOnly[j] == k;
-                    }
-                    if (!seq && pa[k] != c[k]) {
-                        bad++;
-                        System.out.println("GEN changed the sound of " + Synth.PRESET_NAMES[pr] + " param " + k);
-                        t = 50;
-                        break;
-                    }
-                }
-            }
-        }
         // memory: the same seed and key must give the same walk (that is what a slot stores)
         Synth.loadPreset(p, 0);
         Gen g1 = new Gen(Synth.freq100(55), 777);

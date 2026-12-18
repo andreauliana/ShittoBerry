@@ -379,59 +379,6 @@ public final class Synth {
         p[P_CHORUS] = rnd(r, 0, 2);
     }
 
-    /**
-     * GEN: looks at the sound you have now and picks a way to play it, then ARM runs it.
-     * Slow sounds (long attack or release, SINE / SUPER) lean to a PAD of rich chords, short
-     * ones (SQUARE / TRI, quick attack) to an ARP, the rest to CHORDS or a MELODY of single notes.
-     * A weighted dice roll (prime weights), so the same sound can get another idea next time.
-     * SEQUENCER only: changes PLAY, VOICES and the chord shape in p, never the sound (engine,
-     * envelope, filter, FX stay exactly as you set them). Returns a short label for the screen.
-     */
-    public static String solution(int[] p, Random r) {
-        int e = p[P_ENGINE];
-        boolean slow = attackMs(p) >= 120 || p[P_RELEASE] >= 50;
-        boolean quick = attackMs(p) < 30 && (p[P_DECAY] < 60 || p[P_RELEASE] < 25);
-        int[] w = {
-            5 + (slow ? 13 : 0) + ((e == E_SUPER || e == E_SINE) ? 5 : 0),          // PAD
-            7 + (quick ? 0 : 2),                                                     // CHORDS
-            2 + (quick ? 13 : 0) + (e == E_SQUARE ? 5 : (e == E_TRI ? 3 : 0)),       // ARP
-            3 + ((e == E_TRI || e == E_SINE) ? 2 : 0)                                // MELODY
-        };
-        int sum = 0;
-        for (int k = 0; k < w.length; k++) {
-            sum += w[k];
-        }
-        int x = rnd(r, 0, sum - 1);
-        int pick = 0;
-        while (x >= w[pick]) {
-            x -= w[pick];
-            pick++;
-        }
-        String what;
-        switch (pick) {
-            case 0:
-                p[P_PLAY] = PLAY_PROG;
-                p[P_VOICE] = rnd(r, 0, 4) < 3 ? 2 : 1;
-                what = "PAD";
-                break;
-            case 1:
-                p[P_PLAY] = PLAY_CHORD;
-                p[P_VOICE] = 1;
-                what = "CHORDS";
-                break;
-            case 2:
-                p[P_PLAY] = PLAY_ARP;
-                p[P_VOICE] = rnd(r, 0, 1) + 1;
-                what = "ARP";
-                break;
-            default:
-                p[P_PLAY] = PLAY_NOTE;
-                what = "MELODY";
-                break;
-        }
-        p[P_SHAPE] = 0;
-        return what;
-    }
 
     /** Most voice-milliseconds one event may cost: about 20 s of rendering and ~2 MB on the 8707. */
     public static final int MAX_VOICE_MS = 20000;
@@ -512,6 +459,24 @@ public final class Synth {
             default:
                 return String.valueOf(p[i]);
         }
+    }
+
+    /** Note name without octave, e.g. "F#". */
+    public static String keyName(int note) {
+        return NOTE_NAMES[((note % 12) + 12) % 12];
+    }
+
+    /** The notes of the scale in p from key note k, e.g. "A B C D E F# G" (for the SEQ page). */
+    public static String scaleText(int k, int[] p) {
+        int[] sc = SCALES[p[P_SCALE]];
+        StringBuffer b = new StringBuffer();
+        for (int i = 0; i < sc.length; i++) {
+            if (i > 0) {
+                b.append(' ');
+            }
+            b.append(keyName(k + sc[i]));
+        }
+        return b.toString();
     }
 
     public static String noteName(int note) {

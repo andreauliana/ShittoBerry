@@ -70,8 +70,7 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 | `Invio` | Preset successivo (poi i tuoi INT 1-9) |
 | `ALT+I` / `ALT+O` | volume - / + (a passi di 10, tasti con - e +) |
 | `R` | Repeat: rigioca l'ultima nota (`M` non fa nulla: è troppo vicino a B/N) |
-| `Spazio` | ARM: va avanti da solo dall'ultima nota |
-| `ALT+G` | GEN: guarda il suono attuale e avvia un'idea generativa adatta (con ARM). Non cambia mai il suono |
+| `Spazio` | schermo SYNTH ↔ SEQ; entrando in SEQ la sequenza parte da sola (continua anche su SYNTH, `Q` ferma) |
 | `ALT+L` | Loop dello stesso suono, per campionare toni lunghi |
 | `Q` | Stop |
 | `ALT+1..9` | LOAD di INT n (menu secondario = carica) |
@@ -83,25 +82,32 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 
 Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato decisivo**: mandameli dopo la prima prova.
 
-## Come si usa (v1.6)
+## Come si usa (v2.0: due schermi)
 
-1. **Anteprima**: scegli il preset dalla prima riga della lista (PRESET, con `B`/`N` o la rotella) o con `ENTER` (preset successivo), premi un tasto nota. Compare la barra `RENDER n%`, poi senti l'accordo o la progressione nella tonalità del tasto (C = Do, G = Sol). `R` lo risuona subito senza ricalcolo.
-2. **PROG**: ogni tasto tira una progressione nuova di 2-4 accordi, mai una formula fissa; la riga di stato la scrive con i numeri romani (minuscolo = minore), es. `i7-VIadd9-iv7-VII7`. `R` ripete la stessa.
-3. **ARM** (`SPACE`): va avanti da solo dall'ultima nota suonata (la root), nota dopo nota, accordo dopo accordo o progressione dopo progressione secondo PLAY, con le regole nascoste di GEN, finché non premi `Q` o di nuovo `SPACE`. Mentre è armato, un tasto nota cambia la root e riparte con una passeggiata nuova. Parte subito con la root da sola (~0,9 s di calcolo sull'8707), poi va accordo dopo accordo: la passeggiata stessa è la progressione (in PROG ogni accordo ha un colore, in CHORD resta semplice, mai due uguali di fila, niente diminuiti). Ogni accordo è un loop corto che costa ~2 s di calcolo, quindi cambia circa ogni 2-2,5 s e intanto il precedente continua a suonare. `ALT+L` invece ripete in loop lo stesso suono, per campionarlo.
-4. **GEN** (`ALT+G`): guarda lo strumento che hai adesso e sceglie un'idea, poi la fa partire con ARM. Suoni lenti (attacco o release lunghi, SINE/SUPER) → più spesso PAD (accordi ricchi a 4-5 voci, coda lunga, più spazio); suoni corti (SQUARE/TRI, attacco rapido) → più spesso ARP; altrimenti CHORDS o MELODY (note singole). È un tiro di dadi pesato, quindi lo stesso suono può avere un'altra idea la volta dopo. È solo **sequencer**: cambia PLAY e VOICES (li vedi nella lista) e non tocca mai il timbro: preset, motore, inviluppo, filtro ed effetti restano quelli su cui stavi lavorando. SPACE o Q fermano. Ogni passo suona come loop continuo finché il successivo non è pronto, quindi non ci sono silenzi anche se il calcolo è lento; i cambi cadono sui mezzi battiti a 85 BPM. Evita di tornare sulle ultime 3 note (meno del 2% di ritorni nei test).
-4. **Rotella**: gira = cambia il valore selezionato; click = SPACE a tre passi, 5% (aria) → 50% (ambient) → 95% (estremo), e risuona.
+L'app ha **due schermi**, e `SPACE` (il tasto grande) passa dall'uno all'altro:
 
-In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` arm, `Q` stop), a destra le funzioni a parte (`ALT+G` gen, `ALT+L` "loop to sample", loop infinito da campionare, `ALT+1-9` carica INT 1-9, `CAP+1-9` salva, `R` "play again", risuona una volta, `ALT+I O` volume). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `R` risuona, `I` init, `DEL` uscita audio, `ESC` esce.
+- **SYNTH**: il timbro. PRESET, SOUND e FX. Premi un tasto nota e senti il suono (in NOTE una nota sola, per ascoltare bene il timbro).
+- **SEQ**: il sequencer generativo, l'unica funzione generativa (`ALT+G` non c'è più). Quando entri, la sequenza parte da sola dall'ultima nota (la root) e va avanti all'infinito: nota dopo nota, accordo dopo accordo o arpeggio dopo arpeggio secondo PLAY, finché non premi `Q`. Lo schermo fa da piccolo tutorial: in grande l'accordo o la nota che suona adesso con il grado (es. `D4  iv7`), sotto la tonalità, la scala e le sue note (es. `KEY A MINOR:  A B C D E F G`). Un tasto nota cambia la root e riparte; se la sequenza è ferma, un tasto la fa ripartire.
 
-La lista ha due parti: prima il **timbro**, poi il **motore** che compone dalla nota che premi.
+Torni su SYNTH con `SPACE` e **la sequenza continua**: puoi cambiare il suono mentre suona (ogni passo legge i parametri del momento). `Q` ferma sempre. La sequenza non cambia mai il timbro.
+
+PLAY ha solo `NOTE`, `CHORD`, `ARP`: PROG non c'è più. In SEQ gli accordi sono sempre una progressione generata (modale, mai due uguali di fila, niente diminuiti, a volte un colore sus/add9/6). Un vecchio INT salvato in PROG si vede come CHORD.
+
+`R` risuona l'ultimo suono, `ALT+L` lo ripete in loop per campionarlo. Ogni passo della sequenza suona come loop continuo finché il successivo non è pronto, quindi non ci sono silenzi anche se il calcolo è lento; i cambi cadono sui mezzi battiti a 85 BPM.
+
+**Rotella**: gira = cambia il valore selezionato; click = SPACE a tre passi, 5% (aria) → 50% (ambient) → 95% (estremo), e risuona.
+
+In basso c'è sempre l'aiuto: a sinistra i tasti principali (`C V` lista, `B N` valore, `Z X` ottava, `ENTER` preset, `SPACE` schermo SYNTH/SEQ, `Q` stop), a destra le funzioni a parte (`ALT+L` "loop to sample", loop infinito da campionare, `ALT+1-9` carica INT 1-9, `CAP+1-9` salva, `R` "play again", risuona una volta, `ALT+I O` volume). `ALT+P` (probe tecnico) funziona ancora ma non è nell'aiuto. La vecchia pagina ALT+V non c'è più. Altri tasti: `R` risuona, `I` init, `DEL` uscita audio, `ESC` esce.
+
+Lo schermo SYNTH ha il **timbro**, lo schermo SEQ il **motore** che compone dalla nota che premi.
 
 | Gruppo | Parametri |
 |---|---|
 | SOUND | PRESET (solo timbro, + i tuoi INT 1-9), ENGINE (`SINE`, `TRI`, `SQUARE`, `SUPER`), TONE (0 puro, 100 ricco/nasale), ATTACK, LENGTH, RELEASE, CUTOFF |
 | FX | SPACE (riverbero da sala, combs 70-85 ms, + delay puntato 1/8 a 85 BPM; la manopola apre presto: 30 è già una stanza chiara, 100 è quasi tutto effetto), CHORUS (`OFF`, `CHORUS` anni 80 in mono: due copie ritardate 10 e 14 ms ±3 ms a 0,7 Hz in fase opposta; `VIBRATO`: 5,5 Hz), DRIVE (saturazione morbida, al massimo 2,2x), CRUSH, LFO RATE / DEPTH |
-| COMPOSE (nomi in verde) | PLAY (`NOTE` `CHORD` `PROG` `ARP`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5) |
+| SEQ (schermo a parte, nomi in verde) | PLAY (`NOTE` `CHORD` `ARP`), SCALE (`MINOR` `DORIAN` `PENTA` `LYDIAN`), VOICES (3, 4, 5) |
 
-**Due parti separate.** *SEQUENCER* (COMPOSE, ARM, `ALT+G`): dalle note che suoni genera note, accordi, scale e tempo, e non tocca mai il suono. *TIMBRO* (PRESET, SOUND, FX): il suono, e non tocca mai PLAY, SCALE, VOICES né gli accordi.
+**Due parti separate.** *SEQUENCER* (schermo SEQ): dalle note che suoni genera note, accordi, scale e tempo, e non tocca mai il suono. *TIMBRO* (PRESET, SOUND, FX): il suono, e non tocca mai PLAY, SCALE, VOICES né gli accordi.
 
 **I preset sono solo timbro**: motore, tono, inviluppo, filtro, effetti (e il colore d'accordatura nascosto). 13 preset. I primi dieci sono la base *legacy*, rifatti sui suoni di Andrea: dalle registrazioni TAPE (seno pulito, wow di nastro lento, coda morbida), WARP (seno scuro a martelletto, vibrato da nastro storto a 4 Hz, 1,2 s), DRIFT (drone di seni con un compagno stonato che batte piano), HALO (pad di seno con vibrato profondo a 5,5 Hz); dai multicampioni SunVox/XM CASTLE (pad: seno + quarta sotto + quinta e ottava sopra), SHIMMER (seno + ottava), EPIANO (seno pulito che sfuma), FALLDANCE (pluck: seno + quinta sotto, vibrato 7 Hz), 7LEAD (lead: seno + quinta sotto, attacco lento), ALBINO (basso saw + sub). Dopo, solo tre aggiunte: FOG e CHOIR (pad) e BASIC, il suono di partenza (e di `I` init) perché è il più veloce da calcolare. Molti usano il motore nascosto STACK: seni puliti con un intervallo tenuto sotto o sopra la nota, come gli accordi a un dito dei tracker. Gli INT mostrano anche il preset a cui somigliano di più (es. `INT 3 DRIFT`). Ispirati a synth digitali e analogici fine anni '80 (phase distortion, workstation, additivi, poly analogici) e a pad su nastro anni '90. Alcuni usano motori "vintage" nascosti (FM, BELL, WTAB, ORGAN, PLUCK, SAW): la riga ENGINE ne mostra il nome, e con `B`/`N` scegli fra i motori semplici SINE, TRI, SQUARE, SUPER e STACK. Ogni render viene portato a un livello uniforme con un solo guadagno pulito (niente limitatore: piegava i seni puri e dava il fruscio da "bit crusher" su tutti i preset): picco circa -3 dB, al massimo 3x, e i suoni densi (organo, square) abbassati in media, così nessun suono salta fuori. Gli INT 1-9 invece sono istantanee complete: ricaricano anche armonia e modo.
 
@@ -164,9 +170,9 @@ Servono `javac` 8+ e `python3` con `numpy`.
 - Render e avvio del Player su un thread separato: la tastiera non si blocca più durante i suoni lunghi; se premi più note durante un render vince l'ultima, `Q` annulla anche il render in corso
 - Rotella: gestita con `trackwheelRoll`/`trackwheelClick` (le sole API presenti su BBOS 4.1) oltre a `navigationMovement`/`navigationClick` (4.2+)
 
-### ARM e ALT+G (sequencer)
+### Il sequencer (schermo SEQ)
 
-In ARM ogni passo (accordo, nota o arpeggio) resta 2,8-4,9 s (8-14 mezzi battiti: 1, √2, √3, φ) ed è un unico clip lungo quanto il passo: dentro gira un loop di una battuta intera a 85 BPM (l'arpeggio: 2 battiti), senza giunture, e i bordi hanno 10 ms di dissolvenza, così il cambio di player non fa click. Per costare poco, ogni voce è calcolata una volta sola per 1, 2 o 4 battiti con un numero intero di cicli (intonazione entro ~3 centesimi) e poi ripetuta lungo la battuta. Il passo non è mai più corto del tempo che ha preso l'ultimo render, così il successivo è pronto prima (il player nuovo si prepara mentre il vecchio suona). ARM e `ALT+G` non cambiano mai strumento: il suono resta quello che hai scelto tu (preset o INT); cambiano solo note, accordi e durate.
+In SEQ ogni passo (accordo, nota o arpeggio) resta 2,8-4,9 s (8-14 mezzi battiti: 1, √2, √3, φ) ed è un unico clip lungo quanto il passo: dentro gira un loop di una battuta intera a 85 BPM (l'arpeggio: 2 battiti), senza giunture, e i bordi hanno 10 ms di dissolvenza, così il cambio di player non fa click. Per costare poco, ogni voce è calcolata una volta sola per 1, 2 o 4 battiti con un numero intero di cicli (intonazione entro ~3 centesimi) e poi ripetuta lungo la battuta. Il passo non è mai più corto del tempo che ha preso l'ultimo render, così il successivo è pronto prima (il player nuovo si prepara mentre il vecchio suona). La sequenza non cambia mai strumento: il suono resta quello che hai scelto tu (preset o INT); cambiano solo note, accordi e durate.
 
 ### Micro animazioni
 
