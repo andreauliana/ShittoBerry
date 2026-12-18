@@ -53,15 +53,16 @@ public final class SynthScreen extends FullScreen {
     private static final int PRESET_ROW = -1; // first row of the list: the preset, chosen with B / N or the wheel
     // SYNTH page: SOUND + FX, the timbre (what a preset sets)
     private static final int[] SYNTH_ORDER = {
+        // fewer rows (v2.0): LENGTH comes from the preset (SEQ sets its own), the LFO is one row
         PRESET_ROW, Synth.P_ENGINE, Synth.P_TIMBRE, Synth.P_CUTOFF, Synth.P_RESO,
-        Synth.P_ATTACK, Synth.P_RELEASE, Synth.P_LENGTH,
+        Synth.P_ATTACK, Synth.P_RELEASE, Synth.P_LFO_DEPTH,
         // FX: in the queue, after the synth, on the whole sound (chords and sequence too)
-        Synth.P_CHORUS, Synth.P_SPACE, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH
+        Synth.P_SPACE, Synth.P_CHORUS, Synth.P_DRIVE, Synth.P_CRUSH
     };
     private static final int[] SYNTH_GROUPS = {0, 5, 8};
-    private static final String[] SYNTH_GROUP_NAMES = {"SOUND", "ENVELOPE", "FX"};
+    private static final String[] SYNTH_GROUP_NAMES = {"SOUND", "SHAPE", "FX"};
     // SEQ page: how the sequencer plays from the note you press (presets never touch it)
-    private static final int[] SEQ_ORDER = {Synth.P_PLAY, Synth.P_SCALE, Synth.P_VOICE, Synth.P_MOVE, Synth.P_BPM};
+    private static final int[] SEQ_ORDER = {Synth.P_PLAY, Synth.P_SCALE, Synth.P_VOICE, Synth.P_BPM, Synth.P_MOVE};
     private static final int[] SEQ_GROUPS = {0};
     private static final String[] SEQ_GROUP_NAMES = {"SEQ"};
 
@@ -77,7 +78,7 @@ public final class SynthScreen extends FullScreen {
         "CRUSH: AKAI 12bit, SB 8bit 22/11k, FT, MOD",
         "DRIVE: soft saturation",
         "LFO RATE: speed of the slow sweep",
-        "LFO DEPTH: sweep amount (filter)",
+        "LFO: slow wobble (speed from the preset)",
         "LFO DEST: what wobbles",
         "PLAY: NOTE CHORD PROG ARP",
         "SCALE: notes the chords use",
@@ -1293,6 +1294,9 @@ public final class SynthScreen extends FullScreen {
         }
         if (i == Synth.P_LFO_DEPTH && v > 0 && p[Synth.P_LFO_DEST] == 0) {
             p[Synth.P_LFO_DEST] = 2; // the sweep moves the filter
+        }
+        if (i == Synth.P_LFO_DEPTH && v > 0 && p[Synth.P_LFO_RATE] == 0) {
+            p[Synth.P_LFO_RATE] = 20; // one row only: a slow wobble (about 0.5 Hz) if the preset has none
         }
     }
 

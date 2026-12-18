@@ -96,7 +96,7 @@ public final class Synth {
 
     public static final String[] PARAM_NAMES = {
         "ENGINE", "TONE", "COLOR", "LENGTH", "ATTACK", "SUSTAIN", "CUTOFF", "CRUSH", "DRIVE",
-        "LFO RATE", "LFO DEPTH", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS",
+        "LFO RATE", "LFO", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS",
         "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE", "CHORUS", "DECAY", "MOVE", "BPM", "RESO"
     };
     public static final int[] PARAM_MAX = {
