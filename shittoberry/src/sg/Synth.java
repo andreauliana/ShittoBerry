@@ -154,8 +154,8 @@ public final class Synth {
     // ---- presets: ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP ----
     public static final String[] PRESET_NAMES = {
         "BASIC",
-        "FOG",
-        "CHOIR",
+        "DRIFT",
+        "HALO",
         "TAPE",
         "ALBINO",
         "CASTLE",
@@ -171,8 +171,8 @@ public final class Synth {
     // lengths are kept so that a chord renders in a few seconds on the 8707 (see test/CpuDemo)
     private static final int[][] PRESETS = {
         {6,60,40,15,2,60,70,0,5,0,0,0,0,0,30,0,0,0,0,30,5,0}, // BASIC - super, one note
-        {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG - ambient: soft super, slow filter drift
-        {9,95,30,35,60,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
+        {8,0,40,45,70,100,100,0,0,9,20,2,1,0,30,0,0,1,0,60,50,0}, // DRIFT - from Andrea's recording '0009 21': soft sine drone, a detuned partner beating slowly, slow swell
+        {0,0,0,45,55,90,100,0,0,66,30,1,1,0,30,0,0,1,0,50,40,0}, // HALO - from Andrea's recording '0001 15': clean sine pad, deep 5.5 Hz vibrato (sidebands -12 dB)
         {0,0,0,45,24,55,100,0,0,35,8,1,1,0,30,0,0,1,0,50,45,0}, // TAPE - from Andrea's 2021 recording: clean sine, slow tape wow (1.6 Hz, +-5 cents), soft fade, room
         {2,55,0,33,3,12,55,0,25,72,8,1,1,0,30,0,0,1,0,30,15,0}, // ALBINO - Andrea's bass: saw + sub, quick decay, a little wobble
         {13,70,80,45,15,30,100,0,0,0,0,0,1,0,30,0,0,1,0,50,40,0}, // CASTLE - Andrea's pad: sine + fourth below + fifth and octave above, slow fade
@@ -280,7 +280,7 @@ public final class Synth {
     }
 
     // CHORUS of each preset, by name (rows predate the column): pads get the 80s chorus, the tape one wobbles
-    private static final String CHORUS_ON = "|FOG|CHOIR|";
+    private static final String CHORUS_ON = "|";
     private static final String VIBRATO_ON = "|LOFI|";
 
     // the sound part of a preset, for naming an INT slot after the preset it is closest to
@@ -357,9 +357,9 @@ public final class Synth {
     }
 
     // the orchestrina: which presets can take over a role (by name), so GEN changes instrument musically
-    private static final String ROLE_CHORDS = "|FOG|CHOIR|TAPE|CASTLE|SHIMMER|EPIANO|LOFI|";
+    private static final String ROLE_CHORDS = "|DRIFT|HALO|TAPE|CASTLE|SHIMMER|EPIANO|LOFI|";
     private static final String ROLE_ARP = "|FALLDANCE|WARP|EPIANO|LOFI|BASIC|SHIMMER|";
-    private static final String ROLE_MELODY = "|7LEAD|WARP|FALLDANCE|EPIANO|CHOIR|BASIC|";
+    private static final String ROLE_MELODY = "|7LEAD|WARP|FALLDANCE|EPIANO|HALO|BASIC|";
 
     /**
      * GEN orchestrina: another preset for the same role as the current PLAY (chords, arp, melody),
