@@ -53,12 +53,13 @@ public final class SynthScreen extends FullScreen {
     private static final int PRESET_ROW = -1; // first row of the list: the preset, chosen with B / N or the wheel
     // SYNTH page: SOUND + FX, the timbre (what a preset sets)
     private static final int[] SYNTH_ORDER = {
-        PRESET_ROW, Synth.P_ENGINE, Synth.P_TIMBRE,
-        Synth.P_ATTACK, Synth.P_LENGTH, Synth.P_RELEASE, Synth.P_CUTOFF,
-        Synth.P_SPACE, Synth.P_CHORUS, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH
+        PRESET_ROW, Synth.P_ENGINE, Synth.P_TIMBRE, Synth.P_CUTOFF,
+        Synth.P_ATTACK, Synth.P_DTIME, Synth.P_DECAY, Synth.P_RELEASE, Synth.P_LENGTH,
+        // FX: in the queue, after the synth, on the whole sound (chords and sequence too)
+        Synth.P_CHORUS, Synth.P_SPACE, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH
     };
-    private static final int[] SYNTH_GROUPS = {0, 7};
-    private static final String[] SYNTH_GROUP_NAMES = {"SOUND", "FX"};
+    private static final int[] SYNTH_GROUPS = {0, 4, 9};
+    private static final String[] SYNTH_GROUP_NAMES = {"SOUND", "ADSR", "FX"};
     // SEQ page: how the sequencer plays from the note you press (presets never touch it)
     private static final int[] SEQ_ORDER = {Synth.P_PLAY, Synth.P_SCALE, Synth.P_VOICE};
     private static final int[] SEQ_GROUPS = {0};
@@ -69,9 +70,9 @@ public final class SynthScreen extends FullScreen {
         "ENGINE: SINE TRI SQUARE SUPER",
         "TONE: 0 = pure, 100 = rich / nasal",
         "COLOR: detune, FM ratio, brightness",
-        "LENGTH: how long a note or chord lasts",
+        "LENGTH: note length (SEQ sets its own)",
         "ATTACK: fade-in time",
-        "DECAY: 0 = short blip, 100 = sustained",
+        "SUSTAIN: level it holds, 0 = fades away",
         "CUTOFF: lowpass, closes as the note fades",
         "CRUSH: AKAI 12bit, SB 8bit 22/11k, FT, MOD",
         "DRIVE: soft saturation",
@@ -90,7 +91,8 @@ public final class SynthScreen extends FullScreen {
         "SEED",
         "DEG",
         "SHAPE",
-        "CHORUS: off, 80s chorus, vibrato"
+        "CHORUS: off, 80s chorus, vibrato",
+        "DECAY: time to fall to SUSTAIN"
     };
 
     // bottom help, always visible: main keys on the left, extra functions on the right

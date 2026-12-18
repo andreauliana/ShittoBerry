@@ -57,7 +57,7 @@ public final class Synth {
                                             // 'castle' (fourth below + fifth + octave above)
     public static final int P_LENGTH = 3;   // 100 ms .. 4.1 s
     public static final int P_ATTACK = 4;   // 0 .. 500 ms (quadratic)
-    public static final int P_DECAY = 5;    // 0 = percussive, 100 = sustained
+    public static final int P_DECAY = 5;    // SUSTAIN on screen since v2.0: the level the sound decays to, 0 = nothing, 100 = holds
     public static final int P_CUTOFF = 6;   // 2-pole lowpass, closes along the envelope; 100 = bypass
     public static final int P_CRUSH = 7;    // lo-fi in steps, like old samplers: see CRUSH_NAMES
     public static final int P_DRIVE = 8;    // soft saturation
@@ -76,8 +76,9 @@ public final class Synth {
     public static final int P_SEED = 21;    // hidden: which roll PROG uses (a new one on every key)
     public static final int P_DEG = 22;     // hidden: chords start on scale degree P_DEG - 7 (GEN walks it)
     public static final int P_SHAPE = 23;   // hidden: colour of a CHORD (ARM walks it), 0 = plain
+    public static final int P_DTIME = 25;   // DECAY on screen: how fast it falls to SUSTAIN, 20 ms .. 2 s; 100 = over the whole note (the old shape)
     public static final int P_CHORUS = 24;  // OFF / CHORUS / VIBRATO: a short modulated delay on the mix
-    public static final int NPARAMS = 25;
+    public static final int NPARAMS = 26;
 
     /** Base tempo: PROG chords snap to half beats, ECHO is a dotted eighth, GEN keeps the grid. */
     public static final int BPM = 85;
@@ -87,12 +88,12 @@ public final class Synth {
     }
 
     public static final String[] PARAM_NAMES = {
-        "ENGINE", "TONE", "COLOR", "LENGTH", "ATTACK", "DECAY", "CUTOFF", "CRUSH", "DRIVE",
+        "ENGINE", "TONE", "COLOR", "LENGTH", "ATTACK", "SUSTAIN", "CUTOFF", "CRUSH", "DRIVE",
         "LFO RATE", "LFO DEPTH", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS",
-        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE", "CHORUS"
+        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE", "CHORUS", "DECAY"
     };
     public static final int[] PARAM_MAX = {
-        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3, 2
+        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3, 2, 100
     };
 
     /** The engines offered on screen (the others stay for the probe): simple sources only. */
@@ -297,6 +298,9 @@ public final class Synth {
             String k = "|" + PRESET_NAMES[idx] + "|";
             p[P_CHORUS] = CHORUS_ON.indexOf(k) >= 0 ? 1 : (VIBRATO_ON.indexOf(k) >= 0 ? 2 : 0);
         }
+        if (n <= P_DTIME) {
+            p[P_DTIME] = 100; // decay over the whole note: every preset sounds as it always did
+        }
         if (n <= P_BITS) {
             // retro-futuro presets get the 12-bit sampler grit, everything else stays 16-bit
             p[P_BITS] = PRESET_NAMES[idx].startsWith("VHS") ? 2 : 0;
@@ -359,6 +363,7 @@ public final class Synth {
         p[P_LENGTH] = rnd(r, 6, 40);
         p[P_ATTACK] = rnd(r, 0, 30);
         p[P_DECAY] = rnd(r, 0, 100);
+        p[P_DTIME] = rnd(r, 20, 100);
         p[P_CUTOFF] = rnd(r, 25, 100);
         p[P_CRUSH] = (rnd(r, 0, 3) == 0) ? rnd(r, 1, 5) : 0;
         p[P_DRIVE] = (rnd(r, 0, 2) == 0) ? rnd(r, 10, 100) : 0;
@@ -416,6 +421,12 @@ public final class Synth {
         return h < 1 ? 1 : h;
     }
 
+    /** DECAY time in ms; 100 means over the whole note (-1). */
+    public static int decayMs(int[] p) {
+        int d = p[P_DTIME];
+        return d >= 100 ? -1 : 20 + d * d / 5;
+    }
+
     public static int attackMs(int[] p) {
         return p[P_ATTACK] * p[P_ATTACK] / 20;
     }
@@ -429,6 +440,10 @@ public final class Synth {
         switch (i) {
             case P_ENGINE:
                 return ENGINE_NAMES[p[i]];
+            case P_DTIME:
+                return p[i] >= 100 ? "WHOLE NOTE" : decayMs(p) + "ms";
+            case P_DECAY:
+                return p[i] + "%";
             case P_LENGTH:
                 if (p[P_PLAY] == PLAY_PROG) {
                     int h = halves(lengthMs(p));
@@ -1655,19 +1670,35 @@ public final class Synth {
         int mode = p[P_PLAY];
         progDone = 0;
         progTotal = Math.max(1, armWork(p));
-        short[] lp;
-        if (mode == PLAY_NOTE || mode == PLAY_CHORD) {
-            lp = level(space(chorus(barDry(base, p, bar, beat), p, true), p, true));
-        } else {
+        short[] lp = null;
+        if (mode != PLAY_NOTE && mode != PLAY_CHORD) {
             lp = renderPcm(base, p, true);
         }
         int n = Math.max(1, halves) * half;
         short[] out = new short[n];
-        int j = 0;
-        for (int i = 0; i < n; i++) {
-            out[i] = lp[j];
-            if (++j == lp.length) {
-                j = 0;
+        if (mode == PLAY_NOTE || mode == PLAY_CHORD) {
+            // the step is ONE note of the synth: the dry bar repeated to the step, shaped by the
+            // ADSR (attack at the start, decay to sustain, release at the end), then the FX in
+            // the queue (chorus, space): the sequencer gives the notes, the SYNTH page the sound
+            short[] dry = barDry(base, p, bar, beat);
+            short[] st = new short[n];
+            int j = 0;
+            for (int i = 0; i < n; i++) {
+                st[i] = dry[j];
+                if (++j == bar) {
+                    j = 0;
+                }
+            }
+            stepEnv(st, p);
+            lp = level(space(chorus(st, p, true), p, true));
+            System.arraycopy(lp, 0, out, 0, n);
+        } else {
+            int j = 0;
+            for (int i = 0; i < n; i++) {
+                out[i] = lp[j];
+                if (++j == lp.length) {
+                    j = 0;
+                }
             }
         }
         int fade = Math.min(RATE / 100, n / 4);
@@ -1676,6 +1707,36 @@ public final class Synth {
             out[n - 1 - i] = (short) (out[n - 1 - i] * i / fade);
         }
         return toWav(out);
+    }
+
+    /**
+     * ADSR over one sequencer step, the same curves as a played note: attack (fade in), decay to
+     * SUSTAIN (cubic, over DECAY or the whole step), release (squared) over the end of the step.
+     * Control rate: one gain every 8 samples.
+     */
+    private static void stepEnv(short[] x, int[] p) {
+        int n = x.length;
+        int atk = Math.max(30, Math.min(n / 2, (int) ((long) RATE * attackMs(p) / 1000)));
+        int dMs = decayMs(p);
+        int dLen = dMs < 0 ? n : Math.max(30, (int) ((long) RATE * dMs / 1000));
+        int rel = Math.max(RATE / 100, (int) ((long) n * p[P_RELEASE] * 60 / 10000));
+        int sus = p[P_DECAY];
+        int env = 0;
+        for (int i = 0; i < n; i++) {
+            if ((i & 7) == 0) {
+                int r = i >= dLen ? 0 : (int) (32767L - (long) i * 32767 / dLen);
+                int r3 = (((r * r) >> 15) * r) >> 15;
+                int shape = (r3 * (100 - sus) + 32767 * sus) / 100;
+                int rem = n - i;
+                if (rem < rel) {
+                    int q = (int) ((long) rem * 32767 / rel);
+                    shape = (int) (((long) shape * ((q * q) >> 15)) >> 15);
+                }
+                int att = (i < atk) ? (int) ((long) i * 32767 / atk) : 32767;
+                env = (shape * att) >> 15;
+            }
+            x[i] = (short) ((x[i] * env) >> 15);
+        }
     }
 
     // ------------------------------------------------------------------ the oscillator core
@@ -1866,8 +1927,11 @@ public final class Synth {
         }
         final int relLen = rel;
 
+        // decay: from full to SUSTAIN over DECAY (or over the whole note, the old shape)
+        int dMs = decayMs(p);
+        int dLen = dMs < 0 ? n : Math.max(30, (int) ((long) RATE * dMs / 1000));
         int rAcc = 32768 << 8;
-        final int rStep = rAcc / n;
+        final int rStep = rAcc / dLen;
 
         final int done0 = progDone;
         // tremolo depth as a shift-friendly factor (no division per sample: the 8707 CPU has no divider)
@@ -1882,7 +1946,11 @@ public final class Synth {
             }
             // ---- envelope (constant in loop mode), computed every 8 samples (control rate)
             int r = rAcc >> 8;
-            rAcc -= rStep;
+            if (rAcc > rStep) {
+                rAcc -= rStep;
+            } else {
+                rAcc = 0;
+            }
             if (loop) {
                 env = 32767;
             } else if ((i & 7) == 0 || n - i <= 8) {
