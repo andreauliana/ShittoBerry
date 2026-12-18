@@ -152,40 +152,45 @@ public final class Synth {
     private static final int[] GOLDEN = {10000, 12720, 16180, 20000};
 
     // ---- presets: ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP ----
+    // TIMBRE: the sounds. The first ten are the legacy base, rebuilt from Andrea's own WAV
+    // recordings and SunVox/XM multisamples; after them only three additions (FOG, CHOIR, and
+    // BASIC: the light start-up sound, a note in well under a second on the 8707).
     public static final String[] PRESET_NAMES = {
-        "BASIC",
-        "FOG",
-        "CHOIR",
         "TAPE",
-        "ALBINO",
-        "CASTLE",
         "WARP",
+        "DRIFT",
+        "HALO",
+        "CASTLE",
+        "SHIMMER",
         "EPIANO",
         "FALLDANCE",
-        "LOFI",
         "7LEAD",
-        "SHIMMER",
-        "DRIFT",
-        "HALO"
+        "ALBINO",
+        "FOG",
+        "CHOIR",
+        "BASIC"
     };
+    /** How many presets come from Andrea's own sounds (the legacy base, first in the list). */
+    public static final int LEGACY = 10;
     public static final int PRESET_MAX = PRESET_NAMES.length - 1;
+    /** The sound at start-up and on INIT: BASIC, the quickest to render. */
+    public static final int INIT_PRESET = PRESET_MAX;
     // ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP BITS PROG VOICE TUNE REL SPACE SEED
     // lengths are kept so that a chord renders in a few seconds on the 8707 (see test/CpuDemo)
     private static final int[][] PRESETS = {
-        {6,60,40,15,2,60,70,0,5,0,0,0,0,0,30,0,0,0,0,30,5,0}, // BASIC - super, one note
-        {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG - ambient: soft super, slow filter drift
-        {9,95,30,35,60,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
         {0,0,0,45,24,55,100,0,0,35,8,1,1,0,30,0,0,1,0,50,45,0}, // TAPE - from Andrea's 2021 recording: clean sine, slow tape wow (1.6 Hz, +-5 cents), soft fade, room
-        {2,55,0,33,3,12,55,0,25,72,8,1,1,0,30,0,0,1,0,30,15,0}, // ALBINO - Andrea's bass: saw + sub, quick decay, a little wobble
-        {13,70,80,45,15,30,100,0,0,0,0,0,1,0,30,0,0,1,0,50,40,0}, // CASTLE - Andrea's pad: sine + fourth below + fifth and octave above, slow fade
         {0,0,0,28,12,10,100,0,0,56,25,1,1,0,30,0,0,1,0,30,35,0}, // WARP - from Andrea's recording '0001 1-Audio': dark sine mallet, 4 Hz warped-tape vibrato, 1.2 s
+        {8,0,40,45,70,100,100,0,0,9,20,2,1,0,30,0,0,1,0,60,50,0}, // DRIFT - from Andrea's recording '0009 21': soft sine drone, a detuned partner beating slowly, slow swell
+        {0,0,0,45,55,90,100,0,0,66,30,1,1,0,30,0,0,1,0,50,40,0}, // HALO - from Andrea's recording '0001 15': clean sine pad, deep 5.5 Hz vibrato (sidebands -12 dB)
+        {13,70,80,45,15,30,100,0,0,0,0,0,1,0,30,0,0,1,0,50,40,0}, // CASTLE - Andrea's pad: sine + fourth below + fifth and octave above, slow fade
+        {13,100,60,45,30,15,100,0,0,0,0,0,1,0,30,0,0,1,0,40,50,0}, // SHIMMER - Andrea's shimmer: sine + octave at the same level, settles low
         {0,0,0,45,3,10,100,0,0,72,6,3,1,1,30,0,0,2,0,30,25,0}, // EPIANO - Andrea's e-piano: clean sine, soft hit, ~12 dB/s fade, faint tremolo
         {13,35,10,23,8,5,100,0,0,76,12,1,1,0,30,0,0,1,0,40,30,0}, // FALLDANCE - Andrea's pluck: sine + fifth below, 7 Hz vibrato, 1 s
-        {1,20,0,18,5,50,45,3,15,20,10,1,1,1,30,0,0,1,0,40,20,0}, // LOFI - urban: SB 11k keys, tape wow
         {13,32,10,45,66,100,100,0,0,72,6,1,1,0,30,0,0,1,0,20,25,0}, // 7LEAD - Andrea's lead: sine + soft fifth below, slow swell, held, vibrato
-        {13,100,60,45,30,15,100,0,0,0,0,0,1,0,30,0,0,1,0,40,50,0}, // SHIMMER - Andrea's shimmer: sine + octave at the same level, settles low
-        {8,0,40,45,70,100,100,0,0,9,20,2,1,0,30,0,0,1,0,60,50,0}, // DRIFT - from Andrea's recording '0009 21': soft sine drone, a detuned partner beating slowly, slow swell
-        {0,0,0,45,55,90,100,0,0,66,30,1,1,0,30,0,0,1,0,50,40,0} // HALO - from Andrea's recording '0001 15': clean sine pad, deep 5.5 Hz vibrato (sidebands -12 dB)
+        {2,55,0,33,3,12,55,0,25,72,8,1,1,0,30,0,0,1,0,30,15,0}, // ALBINO - Andrea's bass: saw + sub, quick decay, a little wobble
+        {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG - ambient: soft super, slow filter drift
+        {9,95,30,35,60,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
+        {6,60,40,15,2,60,70,0,5,0,0,0,0,0,30,0,0,0,0,30,5,0} // BASIC - super, one note (start-up sound: quick to render)
     };
 
     public static final int MIN_NOTE = 12;
@@ -248,8 +253,22 @@ public final class Synth {
 
     public static int[] defaults() {
         int[] p = new int[NPARAMS];
-        loadPreset(p, 0);
+        loadPreset(p, INIT_PRESET);
+        initCompose(p);
         return p;
+    }
+
+    /**
+     * The SEQUENCER side back to its start: one note (to hear the sound), minor, 4 voices, the
+     * chord on the key you press. The sound in p is not touched.
+     */
+    public static void initCompose(int[] p) {
+        p[P_PLAY] = PLAY_NOTE;
+        p[P_SCALE] = 0;
+        p[P_VOICE] = 1;
+        p[P_PROG] = 0;
+        p[P_DEG] = 7;
+        p[P_SHAPE] = 0;
     }
 
     public static void loadPreset(int[] p, int idx) {
@@ -285,7 +304,7 @@ public final class Synth {
 
     // CHORUS of each preset, by name (rows predate the column): pads get the 80s chorus, the tape one wobbles
     private static final String CHORUS_ON = "|FOG|CHOIR|";
-    private static final String VIBRATO_ON = "|LOFI|";
+    private static final String VIBRATO_ON = "|";
 
     // the sound part of a preset, for naming an INT slot after the preset it is closest to
     private static final int[] SOUND = {P_TIMBRE, P_ATTACK, P_LENGTH, P_RELEASE, P_CUTOFF, P_DRIVE, P_SPACE, P_LFO_DEPTH};
@@ -360,48 +379,13 @@ public final class Synth {
         p[P_CHORUS] = rnd(r, 0, 2);
     }
 
-    // the orchestrina: which presets can take over a role (by name), so GEN changes instrument musically
-    private static final String ROLE_CHORDS = "|FOG|CHOIR|DRIFT|HALO|TAPE|CASTLE|SHIMMER|EPIANO|LOFI|";
-    private static final String ROLE_ARP = "|FALLDANCE|WARP|EPIANO|LOFI|BASIC|SHIMMER|";
-    private static final String ROLE_MELODY = "|7LEAD|WARP|FALLDANCE|EPIANO|HALO|CHOIR|BASIC|";
-
-    /**
-     * GEN orchestrina: another preset for the same role as the current PLAY (chords, arp, melody),
-     * never the one playing now. dice(n) = 0..n-1 from the generative walk. -1 if none fits.
-     */
-    public static int ensemble(int[] p, int current, int dice) {
-        int m = p[P_PLAY];
-        String role = (m == PLAY_ARP || m == PLAY_ARP_RND) ? ROLE_ARP
-                : (m == PLAY_NOTE ? ROLE_MELODY : ROLE_CHORDS);
-        int count = 0;
-        for (int i = 0; i <= PRESET_MAX; i++) {
-            if (i != current && role.indexOf("|" + PRESET_NAMES[i] + "|") >= 0) {
-                count++;
-            }
-        }
-        if (count == 0) {
-            return -1;
-        }
-        int k = dice % count;
-        for (int i = 0; i <= PRESET_MAX; i++) {
-            if (i != current && role.indexOf("|" + PRESET_NAMES[i] + "|") >= 0) {
-                if (k-- == 0) {
-                    return i;
-                }
-            }
-        }
-        return -1;
-    }
-
-    // GEN (ALT+G) space proportions: 1, sqrt2, phi (x10000)
-    private static final int[] GEN_SPACE = {10000, 14142, 16180};
-
     /**
      * GEN: looks at the sound you have now and picks a way to play it, then ARM runs it.
      * Slow sounds (long attack or release, SINE / SUPER) lean to a PAD of rich chords, short
      * ones (SQUARE / TRI, quick attack) to an ARP, the rest to CHORDS or a MELODY of single notes.
      * A weighted dice roll (prime weights), so the same sound can get another idea next time.
-     * Changes PLAY, VOICES, LENGTH, RELEASE and SPACE in p; returns a short label for the screen.
+     * SEQUENCER only: changes PLAY, VOICES and the chord shape in p, never the sound (engine,
+     * envelope, filter, FX stay exactly as you set them). Returns a short label for the screen.
      */
     public static String solution(int[] p, Random r) {
         int e = p[P_ENGINE];
@@ -423,34 +407,25 @@ public final class Synth {
             x -= w[pick];
             pick++;
         }
-        int sp = GEN_SPACE[rnd(r, 0, GEN_SPACE.length - 1)];
         String what;
         switch (pick) {
             case 0:
                 p[P_PLAY] = PLAY_PROG;
                 p[P_VOICE] = rnd(r, 0, 4) < 3 ? 2 : 1;
-                p[P_LENGTH] = Math.max(p[P_LENGTH], 45);
-                p[P_RELEASE] = Math.max(p[P_RELEASE], 50);
-                p[P_SPACE] = Math.max(p[P_SPACE], 30 * sp / 10000);
                 what = "PAD";
                 break;
             case 1:
                 p[P_PLAY] = PLAY_CHORD;
                 p[P_VOICE] = 1;
-                p[P_LENGTH] = Math.max(p[P_LENGTH], 25);
-                p[P_SPACE] = Math.max(p[P_SPACE], 20 * sp / 10000);
                 what = "CHORDS";
                 break;
             case 2:
                 p[P_PLAY] = PLAY_ARP;
                 p[P_VOICE] = rnd(r, 0, 1) + 1;
-                p[P_SPACE] = Math.max(p[P_SPACE], 25 * sp / 10000);
                 what = "ARP";
                 break;
             default:
                 p[P_PLAY] = PLAY_NOTE;
-                p[P_LENGTH] = Math.max(p[P_LENGTH], 20);
-                p[P_SPACE] = Math.max(p[P_SPACE], 30 * sp / 10000);
                 what = "MELODY";
                 break;
         }

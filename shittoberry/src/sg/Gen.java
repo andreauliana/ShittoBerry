@@ -10,8 +10,10 @@ import java.util.Random;
  *   simpler ratios more often (weights are primes too), and the result is SNAPPED to the
  *   nearest note of the chosen scale, so it is always in key and usable for pop / R&B.
  * - TIME AND FORM: sqrt2, sqrt3 (Winchester) and the golden section phi, as equals. They stretch how
- *   long each event lasts (always whole half beats at 85 BPM), and move the filter and the
- *   space by those proportions, so the carpet breathes without a regular pattern.
+ *   long each event lasts (always whole half beats at 85 BPM), so the carpet breathes without
+ *   a regular pattern.
+ * - The walk is a SEQUENCER only: it picks notes, chords and time, never the sound. Engine,
+ *   envelope, filter and FX stay exactly as the user (or the preset) set them.
  * - Tuning is the sound's own (the preset's); the walk does not change it (simpler, never odd).
  * Now and then the key moves by a fifth or a fourth: when the gap to the next prime of the walk is
  * large (about 2.5 x ln p, some 1 in 16 steps, never periodic), counted in equal-tempered semitones
@@ -192,20 +194,6 @@ public final class Gen {
     }
 
     /**
-     * Shapes the sound of the next step by sqrt2 / sqrt3 / phi: LENGTH (snapped to half beats
-     * later by Synth), CUTOFF and SPACE move by those proportions around the values the user set.
-     */
-    public void form(int[] base, int[] q) {
-        int a = FORM[pick(FORM_W)];
-        q[Synth.P_LENGTH] = clamp((int) ((long) base[Synth.P_LENGTH] * a / 10000), 5, 100);
-        int c = FORM[pick(FORM_W)];
-        q[Synth.P_CUTOFF] = clamp((int) ((long) base[Synth.P_CUTOFF] * c / 10000), 15, 100);
-        int s = FORM[pick(FORM_W)];
-        q[Synth.P_SPACE] = clamp((int) ((long) base[Synth.P_SPACE] * s / 10000), base[Synth.P_SPACE] > 0 ? 3 : 0, 80);
-        move = move + " len x" + a + " cut x" + c;
-    }
-
-    /**
      * How long the next ARM step holds, in half beats: 8 (two bars of 2/4... one bar of 4/4)
      * stretched by 1, sqrt2, sqrt3 or phi, so 8 to 14 half beats (2.8 to 4.9 s at 85 BPM).
      * The step's loop repeats until then.
@@ -216,16 +204,6 @@ public final class Gen {
     }
 
     private static final int[] HOLD_W = {5, 5, 4, 5, 0, 0, 0};
-
-    /** Steps in the next section of the orchestrina: 4 x (1, sqrt2, sqrt3, phi, 1/sqrt2...), at least 3. */
-    public int section() {
-        int n = (4 * FORM[pick(FORM_W)] + 5000) / 10000;
-        return n < 3 ? 3 : n;
-    }
-
-    private static int clamp(int v, int lo, int hi) {
-        return v < lo ? lo : (v > hi ? hi : v);
-    }
 
     /** Folds by octaves into home/2 .. home*2. */
     private int fold(int x) {
