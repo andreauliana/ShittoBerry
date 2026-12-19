@@ -70,6 +70,15 @@ public final class AudioOut {
         sound().stop();
     }
 
+    /** The next clip, made ready while the current one plays (errors only mean "not ahead"). */
+    public synchronized void prepare(byte[] wav, boolean loop) {
+        try {
+            sound().prepare(wav, loop);
+        } catch (Throwable t) {
+            // play() will make it ready itself
+        }
+    }
+
     public synchronized void volume(int v) {
         for (int i = 0; i < outs.size(); i++) {
             ((Sound) outs.elementAt(i)).volume(v);

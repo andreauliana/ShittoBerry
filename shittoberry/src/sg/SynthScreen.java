@@ -939,6 +939,13 @@ public final class SynthScreen extends FullScreen {
                         sc = new int[scope.length];
                         buildScope(out, sc);
                     }
+                    if (out != null) {
+                        synchronized (audio) {
+                            if (current(g)) {
+                                audio.prepare(out, true); // ready now, started exactly on the beat
+                            }
+                        }
+                    }
                     if (!waitUntil(endAt, g)) {
                         return;
                     }

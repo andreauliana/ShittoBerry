@@ -18,6 +18,10 @@ public abstract class Sound {
 
     public abstract void stop();
 
+    /** Gets wav ready to start at once on the next play(wav) (outputs that need no WAV ignore it). */
+    public void prepare(byte[] wav, boolean loop) {
+    }
+
     /** Output volume 0..100 (outputs without a volume control ignore it). */
     public void volume(int v) {
     }
