@@ -10,8 +10,10 @@ import java.util.Random;
  *   simpler ratios more often (weights are primes too), and the result is SNAPPED to the
  *   nearest note of the chosen scale, so it is always in key and usable for pop / R&B.
  * - TIME AND FORM: sqrt2, sqrt3 (Winchester) and the golden section phi, as equals. They stretch how
- *   long each event lasts (always whole half beats at 85 BPM), and move the filter and the
- *   space by those proportions, so the carpet breathes without a regular pattern.
+ *   long each event lasts (always whole half beats at the tempo, 85 BPM unless changed), so the carpet breathes without
+ *   a regular pattern.
+ * - The walk is a SEQUENCER only: it picks notes, chords and time, never the sound. Engine,
+ *   envelope, filter and FX stay exactly as the user (or the preset) set them.
  * - Tuning is the sound's own (the preset's); the walk does not change it (simpler, never odd).
  * Now and then the key moves by a fifth or a fourth: when the gap to the next prime of the walk is
  * large (about 2.5 x ln p, some 1 in 16 steps, never periodic), counted in equal-tempered semitones
@@ -23,6 +25,16 @@ public final class Gen {
     // note moves (x10000) and their weights: the smaller the primes, the more likely
     private static final int[] NOTE_MOVE = {15000, 13333, 12500, 12000, 16000, 17500, 13750, 16250};
     private static final int[] NOTE_W = {13, 13, 11, 11, 7, 5, 3, 2};
+    // VOICES sets how bold the walk is: 3 voices = plain moves (fifths, fourths, thirds) and rare
+    // key changes; 5 voices = the odd prime moves (7/4, 11/8, 13/8) much more often, wider leaps
+    // and more key changes, to match the richer chords
+    private static final int[][] NOTE_W_BY_VOICES = {
+        {17, 17, 11, 11, 5, 2, 1, 1},
+        NOTE_W,
+        {11, 11, 11, 11, 11, 7, 7, 5}
+    };
+    // key change when the prime gap is over 2.5 ln p times this / 10: rarer with 3, more often with 5
+    private static final int[] KEY_GAP_X10 = {12, 10, 8};
     private static final String[] NOTE_TEXT = {"3/2", "4/3", "5/4", "6/5", "8/5", "7/4", "11/8", "13/8"};
 
     // time / form proportions x10000: 1, sqrt2, sqrt3, phi (golden section), and the inverses
@@ -35,6 +47,7 @@ public final class Gen {
     private int keySt;        // the key in equal-tempered semitones from home, -6..+6: never drifts
     private int f;            // current note, frequency x100
     private int deg;          // scale degree of f in the current key
+    private int sinceKey;     // steps since the last key change
     private String move = "start";
     private int prime;        // the prime of this step: the walk climbs the endless list of primes
     private int gap;          // distance to the previous prime (1, 2, 2, 4, 2, 4, 2, 4, 6, 2, 6...)
@@ -80,6 +93,11 @@ public final class Gen {
     }
 
     /** About 2.5 x ln(p): a prime gap this big (some 1 in 16, never periodic) moves the key. */
+    private static int voices(int[] p) {
+        int v = p[Synth.P_VOICE];
+        return v < 0 ? 0 : (v > 2 ? 2 : v);
+    }
+
     private static int bigGap(int p) {
         int bits = 0;
         while ((p >>> bits) > 1) {
@@ -143,6 +161,15 @@ public final class Gen {
         return best;
     }
 
+    /**
+     * A note played while the sequencer runs: the key (root) stays, the walk jumps to that note
+     * (snapped into the scale), so the next chord is built on it and the walk goes on from there.
+     */
+    public void steer(int x, int[] p) {
+        f = fold(snap(fold(x), p));
+        move = "YOU";
+    }
+
     /** Scale degree of the current note in the current key (0 = the root you pressed). */
     public int degree(int[] p) {
         int n = Synth.scaleSize(p);
@@ -156,7 +183,7 @@ public final class Gen {
         int k = 0;
         boolean down = false;
         for (int t = 0; t < 4; t++) { // up to 4 rolls to find a note not heard in the last 3 steps
-            k = pick(NOTE_W);
+            k = pick(NOTE_W_BY_VOICES[voices(p)]);
             down = dice(2) == 0;
             int x = down ? (int) ((long) prev * 10000 / NOTE_MOVE[k]) : (int) ((long) prev * NOTE_MOVE[k] / 10000);
             nf = fold(snap(fold(x), p));
@@ -173,7 +200,10 @@ public final class Gen {
         int np = nextPrime(prime);
         gap = np - prime;
         prime = np;
-        if (gap >= bigGap(prime)) {
+        sinceKey++;
+        // a key change only after a phrase of at least 4 steps in the same key
+        if (sinceKey >= 4 && gap * 10 >= bigGap(prime) * KEY_GAP_X10[voices(p)]) {
+            sinceKey = 0;
             // modulation, but only to a close key: a fifth up or down
             // counted in whole semitones from the pressed key, so even after thousands of
             // modulations the key stays exactly on the tuning grid (no comma drift)
@@ -192,17 +222,21 @@ public final class Gen {
     }
 
     /**
-     * Shapes the sound of the next step by sqrt2 / sqrt3 / phi: LENGTH (snapped to half beats
-     * later by Synth), CUTOFF and SPACE move by those proportions around the values the user set.
+     * MOVE (SEQ page, optional): the filter of the next step moves by sqrt2 / sqrt3 / phi around
+     * the CUTOFF you set; LIGHT = a third of the way, MORE = the whole proportion. Only this
+     * step's copy changes: your CUTOFF on the SYNTH page stays as it is.
      */
-    public void form(int[] base, int[] q) {
-        int a = FORM[pick(FORM_W)];
-        q[Synth.P_LENGTH] = clamp((int) ((long) base[Synth.P_LENGTH] * a / 10000), 5, 100);
+    public void moveFilter(int[] base, int[] q) {
+        int amt = base[Synth.P_MOVE];
+        if (amt <= 0) {
+            return;
+        }
         int c = FORM[pick(FORM_W)];
+        if (amt == 1) {
+            c = 10000 + (c - 10000) / 3;
+        }
         q[Synth.P_CUTOFF] = clamp((int) ((long) base[Synth.P_CUTOFF] * c / 10000), 15, 100);
-        int s = FORM[pick(FORM_W)];
-        q[Synth.P_SPACE] = clamp((int) ((long) base[Synth.P_SPACE] * s / 10000), base[Synth.P_SPACE] > 0 ? 3 : 0, 80);
-        move = move + " len x" + a + " cut x" + c;
+        move = move + " cut x" + c;
     }
 
     /**
@@ -216,12 +250,6 @@ public final class Gen {
     }
 
     private static final int[] HOLD_W = {5, 5, 4, 5, 0, 0, 0};
-
-    /** Steps in the next section of the orchestrina: 4 x (1, sqrt2, sqrt3, phi, 1/sqrt2...), at least 3. */
-    public int section() {
-        int n = (4 * FORM[pick(FORM_W)] + 5000) / 10000;
-        return n < 3 ? 3 : n;
-    }
 
     private static int clamp(int v, int lo, int hi) {
         return v < lo ? lo : (v > hi ? hi : v);

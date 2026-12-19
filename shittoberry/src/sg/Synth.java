@@ -57,7 +57,7 @@ public final class Synth {
                                             // 'castle' (fourth below + fifth + octave above)
     public static final int P_LENGTH = 3;   // 100 ms .. 4.1 s
     public static final int P_ATTACK = 4;   // 0 .. 500 ms (quadratic)
-    public static final int P_DECAY = 5;    // 0 = percussive, 100 = sustained
+    public static final int P_DECAY = 5;    // SUSTAIN on screen since v2.0: the level the sound decays to, 0 = nothing, 100 = holds
     public static final int P_CUTOFF = 6;   // 2-pole lowpass, closes along the envelope; 100 = bypass
     public static final int P_CRUSH = 7;    // lo-fi in steps, like old samplers: see CRUSH_NAMES
     public static final int P_DRIVE = 8;    // soft saturation
@@ -68,7 +68,7 @@ public final class Synth {
     public static final int P_SCALE = 13;
     public static final int P_STEP = 14;    // arp step 60 .. 500 ms
     public static final int P_BITS = 15;    // output resolution: 16 / 14 / 12 / 10 / 8 bit
-    public static final int P_PROG = 16;    // unused since v1.6 (PROG is always rolled); kept for saved slots
+    public static final int P_PROG = 16;    // hidden since v2.0: inversion of the open 5-voice chord (0 root, 1, 2), set by SEQ
     public static final int P_VOICE = 17;   // 3 / 4 / 5 voices
     public static final int P_TUNE = 18;    // EQUAL / JUST / PRIME / ROOTS / GOLDEN
     public static final int P_RELEASE = 19; // fade-out at the end: 0 = cut, 100 = last 60% of the note
@@ -76,23 +76,31 @@ public final class Synth {
     public static final int P_SEED = 21;    // hidden: which roll PROG uses (a new one on every key)
     public static final int P_DEG = 22;     // hidden: chords start on scale degree P_DEG - 7 (GEN walks it)
     public static final int P_SHAPE = 23;   // hidden: colour of a CHORD (ARM walks it), 0 = plain
-    public static final int P_CHORUS = 24;  // OFF / CHORUS / VIBRATO: a short modulated delay on the mix
-    public static final int NPARAMS = 25;
+    public static final int P_DTIME = 25;   // DECAY on screen: how fast it falls to SUSTAIN, 20 ms .. 2 s; 100 = over the whole note (the old shape)
+    public static final int P_CHORUS = 24;
+    public static final int P_MOVE = 26;
+    public static final int P_BPM = 27;
+    public static final int P_RESO = 28;    // filter resonance, 0 .. 100 (light: never self-oscillates)     // SEQ page: tempo 85 + n, 85 .. 95 BPM (85 = the reference)    // SEQ page: light automatic filter moves per step, OFF / LIGHT / MORE  // OFF / CHORUS / VIBRATO: a short modulated delay on the mix
+    public static final int NPARAMS = 29;
 
     /** Base tempo: PROG chords snap to half beats, ECHO is a dotted eighth, GEN keeps the grid. */
-    public static final int BPM = 85;
+    public static int BPM = 85;
+    /** The tempo row (SEQ page): 85 BPM + p[P_BPM], 85 .. 95. Call before a render. */
+    public static void useTempo(int[] p) {
+        BPM = 85 + Math.max(0, Math.min(10, p[P_BPM]));
+    }
     /** Echo time: dotted eighth = 3/4 beat, in samples. */
     public static int echoSamples() {
         return RATE * 60 * 3 / (4 * BPM);
     }
 
     public static final String[] PARAM_NAMES = {
-        "ENGINE", "TONE", "COLOR", "LENGTH", "ATTACK", "DECAY", "CUTOFF", "CRUSH", "DRIVE",
-        "LFO RATE", "LFO DEPTH", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS",
-        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE", "CHORUS"
+        "ENGINE", "TONE", "COLOR", "LENGTH", "ATTACK", "SUSTAIN", "CUTOFF", "CRUSH", "DRIVE",
+        "LFO RATE", "LFO", "LFO DEST", "PLAY", "SCALE", "STEP", "BITS",
+        "PROG", "VOICES", "TUNE", "RELEASE", "SPACE", "SEED", "DEG", "SHAPE", "CHORUS", "DECAY", "MOVE", "BPM", "RESO"
     };
     public static final int[] PARAM_MAX = {
-        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3, 2
+        ENGINES - 1, 100, 100, 100, 100, 100, 100, 5, 100, 100, 100, 4, 4, 3, 100, 4, 4, 2, 4, 100, 100, 9999, 20, 3, 2, 100, 2, 10, 100
     };
 
     /** The engines offered on screen (the others stay for the probe): simple sources only. */
@@ -102,6 +110,7 @@ public final class Synth {
     private static final int[] CRUSH_BITS = {16, 12, 8, 8, 8, 8};
     private static final int[] CRUSH_HZ = {0, 0, 22050, 11025, 8363, 4181};
     public static final String[] CHORUS_NAMES = {"OFF", "CHORUS", "VIBRATO"};
+    public static final String[] MOVE_NAMES = {"OFF", "LIGHT", "MORE"};
     public static final String[] LFO_DEST_NAMES = {"OFF", "PITCH", "CUTOFF", "AMP", "TIMBRE"};
     public static final int PLAY_NOTE = 0;
     public static final int PLAY_CHORD = 1;
@@ -129,8 +138,9 @@ public final class Synth {
         {{0, 2, 4, 6}, {0, 2, 4, 8}, {0, 2, 4, 5}, {0, 3, 4, 6}},
         {{0, 4, 6, 8, 9}, {0, 2, 4, 6, 8}, {0, 4, 5, 8, 9}}
     };
-    // how likely each shape is (primes: the plain chord most, the colours less)
-    private static final int[][] SHAPE_W = {{7, 3, 2}, {7, 5, 3, 2}, {7, 5, 3}};
+    // how likely each shape is, by VOICES: 3 voices mostly plain triads (a sus now and then),
+    // 4 a mix, 5 mostly the rich colours (9th, 6/9), the soul voicing still the most common
+    private static final int[][] SHAPE_W = {{11, 2, 2}, {7, 5, 3, 2}, {7, 6, 5}};
     private static final String[][] SHAPE_TEXT = {{"", "sus2", "sus4"}, {"7", "add9", "6", "7sus4"}, {"9", "9", "6/9"}};
     // "small orchestra": each voice a few cents off, chosen by its pitch (so reused tones match)
     private static final int[] DETUNE = {0, 21, -17, 13, -26};
@@ -152,40 +162,45 @@ public final class Synth {
     private static final int[] GOLDEN = {10000, 12720, 16180, 20000};
 
     // ---- presets: ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP ----
+    // TIMBRE: the sounds. The first ten are the legacy base, rebuilt from Andrea's own WAV
+    // recordings and SunVox/XM multisamples; after them only three additions (FOG, CHOIR, and
+    // BASIC: the light start-up sound, a note in well under a second on the 8707).
     public static final String[] PRESET_NAMES = {
-        "BASIC",
-        "FOG",
-        "CHOIR",
         "TAPE",
-        "ALBINO",
-        "CASTLE",
         "WARP",
+        "DRIFT",
+        "HALO",
+        "CASTLE",
+        "SHIMMER",
         "EPIANO",
         "FALLDANCE",
-        "LOFI",
         "7LEAD",
-        "SHIMMER",
-        "DRIFT",
-        "HALO"
+        "ALBINO",
+        "FOG",
+        "CHOIR",
+        "BASIC"
     };
+    /** How many presets come from Andrea's own sounds (the legacy base, first in the list). */
+    public static final int LEGACY = 10;
     public static final int PRESET_MAX = PRESET_NAMES.length - 1;
+    /** The sound at start-up and on INIT: BASIC, the quickest to render. */
+    public static final int INIT_PRESET = PRESET_MAX;
     // ENG TIMB COLOR LEN ATK DEC CUT CRUSH DRIVE LFOR LFOD LFOT PLAY SCALE STEP BITS PROG VOICE TUNE REL SPACE SEED
     // lengths are kept so that a chord renders in a few seconds on the 8707 (see test/CpuDemo)
     private static final int[][] PRESETS = {
-        {6,60,40,15,2,60,70,0,5,0,0,0,0,0,30,0,0,0,0,30,5,0}, // BASIC - super, one note
-        {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG - ambient: soft super, slow filter drift
-        {9,95,30,35,60,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
         {0,0,0,45,24,55,100,0,0,35,8,1,1,0,30,0,0,1,0,50,45,0}, // TAPE - from Andrea's 2021 recording: clean sine, slow tape wow (1.6 Hz, +-5 cents), soft fade, room
-        {2,55,0,33,3,12,55,0,25,72,8,1,1,0,30,0,0,1,0,30,15,0}, // ALBINO - Andrea's bass: saw + sub, quick decay, a little wobble
-        {13,70,80,45,15,30,100,0,0,0,0,0,1,0,30,0,0,1,0,50,40,0}, // CASTLE - Andrea's pad: sine + fourth below + fifth and octave above, slow fade
         {0,0,0,28,12,10,100,0,0,56,25,1,1,0,30,0,0,1,0,30,35,0}, // WARP - from Andrea's recording '0001 1-Audio': dark sine mallet, 4 Hz warped-tape vibrato, 1.2 s
+        {8,0,40,45,63,100,100,0,0,9,20,2,1,0,30,0,0,1,0,60,50,0}, // DRIFT - from Andrea's recording '0009 21': soft sine drone, a detuned partner beating slowly, slow swell
+        {0,0,0,45,56,90,100,0,0,66,30,1,1,0,30,0,0,1,0,50,40,0}, // HALO - from Andrea's recording '0001 15': clean sine pad, deep 5.5 Hz vibrato (sidebands -12 dB)
+        {13,70,80,45,15,30,100,0,0,0,0,0,1,0,30,0,0,1,0,50,40,0}, // CASTLE - Andrea's pad: sine + fourth below + fifth and octave above, slow fade
+        {13,100,60,45,30,15,100,0,0,0,0,0,1,0,30,0,0,1,0,40,50,0}, // SHIMMER - Andrea's shimmer: sine + octave at the same level, settles low
         {0,0,0,45,3,10,100,0,0,72,6,3,1,1,30,0,0,2,0,30,25,0}, // EPIANO - Andrea's e-piano: clean sine, soft hit, ~12 dB/s fade, faint tremolo
         {13,35,10,23,8,5,100,0,0,76,12,1,1,0,30,0,0,1,0,40,30,0}, // FALLDANCE - Andrea's pluck: sine + fifth below, 7 Hz vibrato, 1 s
-        {1,20,0,18,5,50,45,3,15,20,10,1,1,1,30,0,0,1,0,40,20,0}, // LOFI - urban: SB 11k keys, tape wow
-        {13,32,10,45,66,100,100,0,0,72,6,1,1,0,30,0,0,1,0,20,25,0}, // 7LEAD - Andrea's lead: sine + soft fifth below, slow swell, held, vibrato
-        {13,100,60,45,30,15,100,0,0,0,0,0,1,0,30,0,0,1,0,40,50,0}, // SHIMMER - Andrea's shimmer: sine + octave at the same level, settles low
-        {8,0,40,45,70,100,100,0,0,9,20,2,1,0,30,0,0,1,0,60,50,0}, // DRIFT - from Andrea's recording '0009 21': soft sine drone, a detuned partner beating slowly, slow swell
-        {0,0,0,45,55,90,100,0,0,66,30,1,1,0,30,0,0,1,0,50,40,0} // HALO - from Andrea's recording '0001 15': clean sine pad, deep 5.5 Hz vibrato (sidebands -12 dB)
+        {13,32,10,45,61,100,100,0,0,72,6,1,1,0,30,0,0,1,0,20,25,0}, // 7LEAD - Andrea's lead: sine + soft fifth below, slow swell, held, vibrato
+        {2,55,0,33,3,12,55,0,25,72,8,1,1,0,30,0,0,1,0,30,15,0}, // ALBINO - Andrea's bass: saw + sub, quick decay, a little wobble
+        {6,80,55,35,50,100,45,0,5,9,30,2,1,0,30,0,0,2,0,60,40,0}, // FOG - ambient: soft super, slow filter drift
+        {9,95,30,35,59,100,70,0,0,10,30,4,1,1,30,0,0,1,0,70,55,0}, // CHOIR - ambient: digital glass / choir table that morphs (late-80s workstation pad)
+        {6,60,40,15,2,60,70,0,5,0,0,0,0,0,30,0,0,0,0,30,5,0} // BASIC - super, one note (start-up sound: quick to render)
     };
 
     public static final int MIN_NOTE = 12;
@@ -248,8 +263,22 @@ public final class Synth {
 
     public static int[] defaults() {
         int[] p = new int[NPARAMS];
-        loadPreset(p, 0);
+        loadPreset(p, INIT_PRESET);
+        initCompose(p);
         return p;
+    }
+
+    /**
+     * The SEQUENCER side back to its start: one note (to hear the sound), minor, 4 voices, the
+     * chord on the key you press. The sound in p is not touched.
+     */
+    public static void initCompose(int[] p) {
+        p[P_PLAY] = PLAY_NOTE;
+        p[P_SCALE] = 0;
+        p[P_VOICE] = 1;
+        p[P_PROG] = 0;
+        p[P_DEG] = 7;
+        p[P_SHAPE] = 0;
     }
 
     public static void loadPreset(int[] p, int idx) {
@@ -277,6 +306,12 @@ public final class Synth {
             String k = "|" + PRESET_NAMES[idx] + "|";
             p[P_CHORUS] = CHORUS_ON.indexOf(k) >= 0 ? 1 : (VIBRATO_ON.indexOf(k) >= 0 ? 2 : 0);
         }
+        if (n <= P_RESO) {
+            p[P_RESO] = 0; // presets: no resonance (they sound as they always did)
+        }
+        if (n <= P_DTIME) {
+            p[P_DTIME] = 100; // decay over the whole note: every preset sounds as it always did
+        }
         if (n <= P_BITS) {
             // retro-futuro presets get the 12-bit sampler grit, everything else stays 16-bit
             p[P_BITS] = PRESET_NAMES[idx].startsWith("VHS") ? 2 : 0;
@@ -285,7 +320,7 @@ public final class Synth {
 
     // CHORUS of each preset, by name (rows predate the column): pads get the 80s chorus, the tape one wobbles
     private static final String CHORUS_ON = "|FOG|CHOIR|";
-    private static final String VIBRATO_ON = "|LOFI|";
+    private static final String VIBRATO_ON = "|";
 
     // the sound part of a preset, for naming an INT slot after the preset it is closest to
     private static final int[] SOUND = {P_TIMBRE, P_ATTACK, P_LENGTH, P_RELEASE, P_CUTOFF, P_DRIVE, P_SPACE, P_LFO_DEPTH};
@@ -312,7 +347,7 @@ public final class Synth {
     }
 
     // what a preset does NOT change: the harmony stays the one you chose
-    private static final int[] HARMONY = {P_PLAY, P_SCALE, P_VOICE, P_PROG, P_SEED, P_DEG, P_SHAPE};
+    private static final int[] HARMONY = {P_PLAY, P_SCALE, P_VOICE, P_PROG, P_SEED, P_DEG, P_SHAPE, P_MOVE, P_BPM};
 
     /**
      * Loads only the sound of preset idx (engine, tone, envelope, filter, FX, tuning colour):
@@ -339,6 +374,8 @@ public final class Synth {
         p[P_LENGTH] = rnd(r, 6, 40);
         p[P_ATTACK] = rnd(r, 0, 30);
         p[P_DECAY] = rnd(r, 0, 100);
+        p[P_DTIME] = rnd(r, 20, 100);
+        p[P_RESO] = (rnd(r, 0, 2) == 0) ? rnd(r, 0, 100) : 0;
         p[P_CUTOFF] = rnd(r, 25, 100);
         p[P_CRUSH] = (rnd(r, 0, 3) == 0) ? rnd(r, 1, 5) : 0;
         p[P_DRIVE] = (rnd(r, 0, 2) == 0) ? rnd(r, 10, 100) : 0;
@@ -360,103 +397,6 @@ public final class Synth {
         p[P_CHORUS] = rnd(r, 0, 2);
     }
 
-    // the orchestrina: which presets can take over a role (by name), so GEN changes instrument musically
-    private static final String ROLE_CHORDS = "|FOG|CHOIR|DRIFT|HALO|TAPE|CASTLE|SHIMMER|EPIANO|LOFI|";
-    private static final String ROLE_ARP = "|FALLDANCE|WARP|EPIANO|LOFI|BASIC|SHIMMER|";
-    private static final String ROLE_MELODY = "|7LEAD|WARP|FALLDANCE|EPIANO|HALO|CHOIR|BASIC|";
-
-    /**
-     * GEN orchestrina: another preset for the same role as the current PLAY (chords, arp, melody),
-     * never the one playing now. dice(n) = 0..n-1 from the generative walk. -1 if none fits.
-     */
-    public static int ensemble(int[] p, int current, int dice) {
-        int m = p[P_PLAY];
-        String role = (m == PLAY_ARP || m == PLAY_ARP_RND) ? ROLE_ARP
-                : (m == PLAY_NOTE ? ROLE_MELODY : ROLE_CHORDS);
-        int count = 0;
-        for (int i = 0; i <= PRESET_MAX; i++) {
-            if (i != current && role.indexOf("|" + PRESET_NAMES[i] + "|") >= 0) {
-                count++;
-            }
-        }
-        if (count == 0) {
-            return -1;
-        }
-        int k = dice % count;
-        for (int i = 0; i <= PRESET_MAX; i++) {
-            if (i != current && role.indexOf("|" + PRESET_NAMES[i] + "|") >= 0) {
-                if (k-- == 0) {
-                    return i;
-                }
-            }
-        }
-        return -1;
-    }
-
-    // GEN (ALT+G) space proportions: 1, sqrt2, phi (x10000)
-    private static final int[] GEN_SPACE = {10000, 14142, 16180};
-
-    /**
-     * GEN: looks at the sound you have now and picks a way to play it, then ARM runs it.
-     * Slow sounds (long attack or release, SINE / SUPER) lean to a PAD of rich chords, short
-     * ones (SQUARE / TRI, quick attack) to an ARP, the rest to CHORDS or a MELODY of single notes.
-     * A weighted dice roll (prime weights), so the same sound can get another idea next time.
-     * Changes PLAY, VOICES, LENGTH, RELEASE and SPACE in p; returns a short label for the screen.
-     */
-    public static String solution(int[] p, Random r) {
-        int e = p[P_ENGINE];
-        boolean slow = attackMs(p) >= 120 || p[P_RELEASE] >= 50;
-        boolean quick = attackMs(p) < 30 && (p[P_DECAY] < 60 || p[P_RELEASE] < 25);
-        int[] w = {
-            5 + (slow ? 13 : 0) + ((e == E_SUPER || e == E_SINE) ? 5 : 0),          // PAD
-            7 + (quick ? 0 : 2),                                                     // CHORDS
-            2 + (quick ? 13 : 0) + (e == E_SQUARE ? 5 : (e == E_TRI ? 3 : 0)),       // ARP
-            3 + ((e == E_TRI || e == E_SINE) ? 2 : 0)                                // MELODY
-        };
-        int sum = 0;
-        for (int k = 0; k < w.length; k++) {
-            sum += w[k];
-        }
-        int x = rnd(r, 0, sum - 1);
-        int pick = 0;
-        while (x >= w[pick]) {
-            x -= w[pick];
-            pick++;
-        }
-        int sp = GEN_SPACE[rnd(r, 0, GEN_SPACE.length - 1)];
-        String what;
-        switch (pick) {
-            case 0:
-                p[P_PLAY] = PLAY_PROG;
-                p[P_VOICE] = rnd(r, 0, 4) < 3 ? 2 : 1;
-                p[P_LENGTH] = Math.max(p[P_LENGTH], 45);
-                p[P_RELEASE] = Math.max(p[P_RELEASE], 50);
-                p[P_SPACE] = Math.max(p[P_SPACE], 30 * sp / 10000);
-                what = "PAD";
-                break;
-            case 1:
-                p[P_PLAY] = PLAY_CHORD;
-                p[P_VOICE] = 1;
-                p[P_LENGTH] = Math.max(p[P_LENGTH], 25);
-                p[P_SPACE] = Math.max(p[P_SPACE], 20 * sp / 10000);
-                what = "CHORDS";
-                break;
-            case 2:
-                p[P_PLAY] = PLAY_ARP;
-                p[P_VOICE] = rnd(r, 0, 1) + 1;
-                p[P_SPACE] = Math.max(p[P_SPACE], 25 * sp / 10000);
-                what = "ARP";
-                break;
-            default:
-                p[P_PLAY] = PLAY_NOTE;
-                p[P_LENGTH] = Math.max(p[P_LENGTH], 20);
-                p[P_SPACE] = Math.max(p[P_SPACE], 30 * sp / 10000);
-                what = "MELODY";
-                break;
-        }
-        p[P_SHAPE] = 0;
-        return what;
-    }
 
     /** Most voice-milliseconds one event may cost: about 20 s of rendering and ~2 MB on the 8707. */
     public static final int MAX_VOICE_MS = 20000;
@@ -493,8 +433,16 @@ public final class Synth {
         return h < 1 ? 1 : h;
     }
 
+    /** DECAY time in ms; 100 means over the whole note (-1). */
+    public static int decayMs(int[] p) {
+        int d = p[P_DTIME];
+        return d >= 100 ? -1 : 20 + d * d / 5;
+    }
+
+    /** ATTACK in ms: fine steps up to 125 ms (at 50), then up to 2 s at 100 for slow swells. */
     public static int attackMs(int[] p) {
-        return p[P_ATTACK] * p[P_ATTACK] / 20;
+        int a = p[P_ATTACK];
+        return a <= 50 ? a * a / 20 : 125 + (a - 50) * (a - 50) * 3 / 4;
     }
 
     /** Arp step: a sixteenth at BPM (176 ms at 85), fixed so the arp is always in time. */
@@ -506,6 +454,10 @@ public final class Synth {
         switch (i) {
             case P_ENGINE:
                 return ENGINE_NAMES[p[i]];
+            case P_DTIME:
+                return p[i] >= 100 ? "WHOLE NOTE" : decayMs(p) + "ms";
+            case P_DECAY:
+                return p[i] + "%";
             case P_LENGTH:
                 if (p[P_PLAY] == PLAY_PROG) {
                     int h = halves(lengthMs(p));
@@ -522,6 +474,10 @@ public final class Synth {
                 return CRUSH_NAMES[p[i]];
             case P_CHORUS:
                 return CHORUS_NAMES[p[i]];
+            case P_MOVE:
+                return MOVE_NAMES[p[i]];
+            case P_BPM:
+                return (85 + p[i]) + " BPM";
             case P_LFO_DEST:
                 return LFO_DEST_NAMES[p[i]];
             case P_PLAY:
@@ -537,6 +493,24 @@ public final class Synth {
             default:
                 return String.valueOf(p[i]);
         }
+    }
+
+    /** Note name without octave, e.g. "F#". */
+    public static String keyName(int note) {
+        return NOTE_NAMES[((note % 12) + 12) % 12];
+    }
+
+    /** The notes of the scale in p from key note k, e.g. "A B C D E F# G" (for the SEQ page). */
+    public static String scaleText(int k, int[] p) {
+        int[] sc = SCALES[p[P_SCALE]];
+        StringBuffer b = new StringBuffer();
+        for (int i = 0; i < sc.length; i++) {
+            if (i > 0) {
+                b.append(' ');
+            }
+            b.append(keyName(k + sc[i]));
+        }
+        return b.toString();
     }
 
     public static String noteName(int note) {
@@ -963,10 +937,11 @@ public final class Synth {
     }
 
     /**
-     * CHORUS (mono, like an 80s poly's chorus summed to one jack): the mix plus a copy delayed
-     * 12 +-4 ms by a slow 0.6 Hz triangle, so the two beat softly. VIBRATO: only the copy,
-     * 5 +-2 ms at 5.5 Hz, so the pitch wobbles. One cheap pass; the LFO makes a whole number of
-     * cycles over the sound and loops read round, so a HOLD loop stays seamless.
+     * CHORUS (mono, like an 80s poly's chorus summed to one jack): the dry sound plus TWO copies,
+     * delayed 10 +-3 ms and 14 +-3 ms by slow triangles in opposite phase (0.7 Hz), so one copy
+     * goes sharp while the other goes flat: a wide, lush shimmer instead of a single beating.
+     * VIBRATO: only one copy, 5 +-2 ms at 5.5 Hz, so the pitch wobbles. One cheap pass; the LFO
+     * makes a whole number of cycles over the sound and loops read round, so loops stay seamless.
      */
     private static short[] chorus(short[] x, int[] p, boolean loop) {
         int m = p[P_CHORUS];
@@ -978,9 +953,10 @@ public final class Synth {
         if (n < 64) {
             return x;
         }
-        int hz100 = vib ? 550 : 60;
-        int base = (RATE * (vib ? 5 : 12) / 1000) << 8;  // Q8 samples
-        int dep = (RATE * (vib ? 2 : 4) / 1000) << 8;
+        int hz100 = vib ? 550 : 70;
+        int base = (RATE * (vib ? 5 : 10) / 1000) << 8;  // Q8 samples
+        int base2 = (RATE * 14 / 1000) << 8;
+        int dep = (RATE * (vib ? 2 : 3) / 1000) << 8;
         long cycles = ((long) n * hz100 + RATE * 50L) / (RATE * 100L);
         if (cycles < 1) {
             cycles = 1;
@@ -992,13 +968,15 @@ public final class Synth {
             int t = ph >>> 16;
             int lfo = (t < 32768) ? (t * 2 - 32768) : (98303 - t * 2); // +-32767
             ph += inc;
-            int d = base + (int) (((long) dep * lfo) >> 15);
-            int j = i - (d >> 8);
-            int fr = d & 255;
-            int a = tap(x, j, loop);
-            int b = tap(x, j - 1, loop);
-            int wet = a + (((b - a) * fr) >> 8);
-            int o = vib ? wet : ((x[i] + wet) * 5) >> 3; // dry + wet at 0.625 each
+            int wet = delayTap(x, i, base + (int) (((long) dep * lfo) >> 15), loop);
+            int o;
+            if (vib) {
+                o = wet;
+            } else {
+                // second copy, opposite phase: dry 0.5 + two copies at 0.375 each
+                int wet2 = delayTap(x, i, base2 - (int) (((long) dep * lfo) >> 15), loop);
+                o = (x[i] * 4 + wet * 3 + wet2 * 3) >> 3;
+            }
             if (o > 32767) {
                 o = 32767;
             } else if (o < -32767) {
@@ -1009,6 +987,15 @@ public final class Synth {
         return y;
     }
 
+    /** x read d (Q8 samples) before i, linearly interpolated. */
+    private static int delayTap(short[] x, int i, int d, boolean loop) {
+        int j = i - (d >> 8);
+        int fr = d & 255;
+        int a = tap(x, j, loop);
+        int b = tap(x, j - 1, loop);
+        return a + (((b - a) * fr) >> 8);
+    }
+
     private static int tap(short[] x, int j, boolean loop) {
         if (j >= 0) {
             return x[j];
@@ -1017,11 +1004,10 @@ public final class Synth {
     }
 
     /**
-     * Evens out the level of every render: a gentle limiter first tames the loud hits (above
-     * LIMIT_T the excess counts 1/4), then quiet renders are brought up to about -3 dB (at most
-     * 3x) and loud, dense ones (high average level) are brought down, so no sound jumps out.
+     * Evens out the level of every render with ONE clean gain (no limiter, no clipping: a knee on
+     * every peak bent pure sines into a buzzy, "crushed" sound): quiet renders come up to about
+     * -3 dB (at most 3x), loud, dense ones (high average level) go down, so no sound jumps out.
      */
-    private static final int LIMIT_T = 16000;
     private static final int TARGET_PEAK = 23000;
     private static final int MAX_RMS = 6500;
 
@@ -1033,10 +1019,6 @@ public final class Synth {
             int a = pcm[i];
             if (a < 0) {
                 a = -a;
-            }
-            if (a > LIMIT_T) {
-                a = LIMIT_T + ((a - LIMIT_T) >> 2); // soft knee: the loud part at 1/4
-                pcm[i] = (short) (pcm[i] < 0 ? -a : a);
             }
             if (a > pk) {
                 pk = a;
@@ -1083,12 +1065,14 @@ public final class Synth {
         return r;
     }
 
-    // reverb: 4 parallel combs and 2 allpasses, all prime lengths (no common echoes), 16 kHz
-    private static final int[] COMB = {557, 593, 641, 677};
-    private static final int[] ALLPASS = {223, 79};
+    // reverb: 4 parallel combs (70-85 ms: a hall, not a box) and 2 allpasses, all prime lengths
+    // (no common echoes), in samples at 16 kHz
+    private static final int[] COMB = {1117, 1187, 1277, 1361};
+    private static final int[] ALLPASS = {347, 113};
 
     /**
-     * SPACE: a small reverb plus a darker and darker dotted-1/8 delay at BPM, one knob for both.
+     * SPACE: a reverb plus a darker and darker dotted-1/8 delay at BPM, one knob for both:
+     * 0 = dry, 50 = a clear room and echo, 100 = mostly wet (the dry sound at under half).
      * One pass over the finished mono mix, so it costs little next to the oscillators.
      * HOLD loops run it three times round, so the tail wraps into the loop without a gap.
      */
@@ -1097,13 +1081,16 @@ public final class Synth {
         if (s == 0) {
             return x;
         }
+        // a curve that opens up early: 10 -> 32, 30 -> 55, 60 -> 77, 100 -> 100, so the low
+        // and middle of the knob are already a clear room (they were barely audible before)
+        s = isqrt(s * 100);
         // the delay comes forward in the upper half: more level and more repeats above 50%
         final int hi = s > 50 ? s - 50 : 0;
         final int dFb = 8000 + s * 120 + hi * 70;  // delay feedback x/32768: 0.24 .. 0.61, 0.71 at 100
         final int dWet = s * 150 + hi * 130;       // delay level: 5 -> 2%, 50 -> 23%, 95 -> 61%
-        final int cFb = 24000 + s * 60;    // comb feedback: 0.74 .. 0.92 (room size)
-        final int rWet = s * 220 - hi * 160; // reverb level: 5 -> 3%, 50 -> 34%, 100 -> 43% (the delay leads up there)
-        final int dry = 32767 - s * 130 - hi * 120; // the dry sound steps back as the space grows (no clipping)
+        final int cFb = 23000 + s * 58;    // comb feedback: 0.70 .. 0.88 (decay ~1 s .. ~4 s)
+        final int rWet = s * 260;          // reverb level: 5 -> 4%, 50 -> 40%, 100 -> 79%
+        final int dry = 32767 - s * 150 - hi * 60; // the dry sound steps back as the space grows: 100 -> 45%
         int n = x.length;
         int total = loop ? n : n + spaceTail(p, false);
         int[] dl = new int[echoSamples()];
@@ -1122,15 +1109,16 @@ public final class Synth {
             ab[k] = new int[Math.max(1, ALLPASS[k] * RATE / RATE_HQ / 2)];
         }
         int[] ap = new int[ALLPASS.length];
-        short[] out = new short[total];
-        // a loop first runs over its own end (1 s, or twice round a short loop) so the
+        int[] acc32 = new int[total];
+        // a loop first runs over its own end (1.5 s, or twice round a short loop) so the
         // echoes and the room are already ringing when the real pass starts: the tail wraps
         // into the head and the loop is seamless, for the price of 1 s instead of whole passes
-        int warm = loop ? (n >= RATE ? RATE : 2 * n) : 0;
+        int warm = loop ? (n >= 2 * RATE ? 3 * RATE / 2 : 2 * n) : 0; // the bigger room needs a longer run-in
         int wrap = loop ? n : total;
         int i = loop ? (n - warm % n) % n : 0;
         int steps = warm + total;
         int prevIn = 0;
+        int wLp = 0;
         int rPrev = 0;
         int rCur = 0;
         for (int t = 0; t < steps; t++) {
@@ -1148,7 +1136,7 @@ public final class Synth {
                 wet = (rPrev + rCur) >> 1;
             } else {
                 // reverb, one step for two samples
-                int rin = (prevIn + in) >> 3;
+                int rin = (prevIn + in) >> 2;
                 int acc = 0;
                 for (int k = 0; k < 4; k++) {
                     int[] b = cb[k];
@@ -1172,14 +1160,40 @@ public final class Synth {
                 }
                 rPrev = rCur;
                 rCur = acc;
-                wet = rCur;
+                // half rate back to full: the samples in time order (rPrev, then the midpoint to
+                // rCur). Before v2.0 the order zig-zagged back in time, which mirrored every note
+                // to (rate/2 - f): a faint high whistle in every sound with SPACE on.
+                wet = rPrev;
             }
+            // a gentle lowpass on the room: what is left of the mirror images goes too
+            wLp += (wet - wLp) >> 1;
+            wet = wLp;
             if (t >= warm) {
-                out[i] = (short) sat(((in * dry) >> 15) + ((del * dWet) >> 15) + ((wet * rWet) >> 15));
+                acc32[i] = ((in * dry) >> 15) + ((del * dWet) >> 15) + ((wet * rWet) >> 15);
             }
             if (++i == wrap) {
                 i = 0;
             }
+        }
+        // back to 16 bit with one gain if the sum went over (never clipped: no grit)
+        int pk = 1;
+        for (int k = 0; k < total; k++) {
+            int a = acc32[k] < 0 ? -acc32[k] : acc32[k];
+            if (a > pk) {
+                pk = a;
+            }
+        }
+        int g = pk > 32000 ? (int) (32000L * 65536 / pk) : 65536;
+        // a one-shot tail fades out over its last quarter, so a long room never stops dead
+        int fadeFrom = loop ? total : total - (total - n) / 4;
+        int fadeLen = total - fadeFrom;
+        short[] out = new short[total];
+        for (int k = 0; k < total; k++) {
+            int v = (int) (((long) acc32[k] * g) >> 16);
+            if (k >= fadeFrom && fadeLen > 0) {
+                v = (int) ((long) v * (total - k) / fadeLen);
+            }
+            out[k] = (short) v;
         }
         return out;
     }
@@ -1394,6 +1408,19 @@ public final class Synth {
                 st = wrap(semi(scale, d + voicing[k]), 4);
             }
             out[k] = st;
+        }
+        if (open && p[P_PLAY] != PLAY_PROG) {
+            // inversion (SEQ, 5 voices): the lowest 1 or 2 tones go up an octave, so another chord
+            // tone is in the bass (the octave centring below keeps it around the key)
+            for (int t = 0; t < p[P_PROG] && t < 2; t++) {
+                int lo = 0;
+                for (int k = 1; k < out.length; k++) {
+                    if (out[k] < out[lo]) {
+                        lo = k;
+                    }
+                }
+                out[lo] += 12;
+            }
         }
         if (open) {
             // the open 5-voice chord spans up to a tenth and a half: move it by whole octaves so it
@@ -1668,20 +1695,36 @@ public final class Synth {
         int mode = p[P_PLAY];
         progDone = 0;
         progTotal = Math.max(1, armWork(p));
-        short[] lp;
-        if (mode == PLAY_NOTE || mode == PLAY_CHORD) {
-            lp = level(space(chorus(barDry(base, p, bar, beat), p, true), p, true));
-        } else {
+        short[] lp = null;
+        if (mode != PLAY_NOTE && mode != PLAY_CHORD) {
             lp = renderPcm(base, p, true);
         }
         // exactly the step on the ms grid the screen counts (30000 / BPM ms per half beat)
         int n = (int) ((long) Math.max(1, halves) * (30000 / BPM) * RATE / 1000);
         short[] out = new short[n];
-        int j = 0;
-        for (int i = 0; i < n; i++) {
-            out[i] = lp[j];
-            if (++j == lp.length) {
-                j = 0;
+        if (mode == PLAY_NOTE || mode == PLAY_CHORD) {
+            // the step is ONE note of the synth: the dry bar repeated to the step, shaped by
+            // ATTACK and RELEASE (sustain always full), then the FX in
+            // the queue (chorus, space): the sequencer gives the notes, the SYNTH page the sound
+            short[] dry = barDry(base, p, bar, beat);
+            short[] st = new short[n];
+            int j = 0;
+            for (int i = 0; i < n; i++) {
+                st[i] = dry[j];
+                if (++j == bar) {
+                    j = 0;
+                }
+            }
+            stepEnv(st, p);
+            lp = level(space(chorus(st, p, true), p, true));
+            System.arraycopy(lp, 0, out, 0, n);
+        } else {
+            int j = 0;
+            for (int i = 0; i < n; i++) {
+                out[i] = lp[j];
+                if (++j == lp.length) {
+                    j = 0;
+                }
             }
         }
         // 8 ms in, 25 ms out: the next step starts within the fade-out, so the cut is silent
@@ -1694,6 +1737,31 @@ public final class Synth {
             out[n - 1 - i] = (short) (out[n - 1 - i] * i / fout);
         }
         return toWav(out);
+    }
+
+    /**
+     * The envelope of one sequencer step, kept simple: attack (fade in) at the start, sustain
+     * always full, release (squared) over the end of the step.
+     * Control rate: one gain every 8 samples.
+     */
+    private static void stepEnv(short[] x, int[] p) {
+        int n = x.length;
+        int atk = Math.max(30, Math.min(n / 2, (int) ((long) RATE * attackMs(p) / 1000)));
+        int rel = Math.max(RATE / 100, (int) ((long) n * p[P_RELEASE] * 60 / 10000));
+        int env = 0;
+        for (int i = 0; i < n; i++) {
+            if ((i & 7) == 0) {
+                int shape = 32767; // sustain always full: only attack and release shape the step
+                int rem = n - i;
+                if (rem < rel) {
+                    int q = (int) ((long) rem * 32767 / rel);
+                    shape = (int) (((long) shape * ((q * q) >> 15)) >> 15);
+                }
+                int att = (i < atk) ? (int) ((long) i * 32767 / atk) : 32767;
+                env = (shape * att) >> 15;
+            }
+            x[i] = (short) ((x[i] * env) >> 15);
+        }
     }
 
     // ------------------------------------------------------------------ the oscillator core
@@ -1861,6 +1929,8 @@ public final class Synth {
         final boolean useLp = cutoff < 100 || lfoDest == 2;
         final int kBase = 4 + cutoff * cutoff * 251 / 10000;
         final int kRate = 256 * RATE_HQ / RATE; // 256 at 16 kHz, 512 at 8 kHz
+        // RESO: feedback of the band (y1 - y2) into the first pole, q up to 0.85 (a light peak)
+        final int q8 = p[P_RESO] * 218 / 100;
         int y1 = 0;
         int y2 = 0;
         final int crushShift = 16 - CRUSH_BITS[crush];
@@ -1873,7 +1943,7 @@ public final class Synth {
         final int crushInc = crushIncQ;
         int cAcc = 0x10000;
         int cHeld = 0;
-        final int driveGain = 256 + drive * 12;
+        final int driveGain = 256 + drive * 3; // at most 2.2x into the soft clip (was 4.7x: too hard)
         final int bitShift = p[P_BITS] * 2;
         final int bitHalf = (bitShift == 0) ? 0 : (1 << (bitShift - 1));
 
@@ -1884,8 +1954,11 @@ public final class Synth {
         }
         final int relLen = rel;
 
+        // decay: from full to SUSTAIN over DECAY (or over the whole note, the old shape)
+        int dMs = decayMs(p);
+        int dLen = dMs < 0 ? n : Math.max(30, (int) ((long) RATE * dMs / 1000));
         int rAcc = 32768 << 8;
-        final int rStep = rAcc / n;
+        final int rStep = rAcc / dLen;
 
         final int done0 = progDone;
         // tremolo depth as a shift-friendly factor (no division per sample: the 8707 CPU has no divider)
@@ -1900,7 +1973,11 @@ public final class Synth {
             }
             // ---- envelope (constant in loop mode), computed every 8 samples (control rate)
             int r = rAcc >> 8;
-            rAcc -= rStep;
+            if (rAcc > rStep) {
+                rAcc -= rStep;
+            } else {
+                rAcc = 0;
+            }
             if (loop) {
                 env = 32767;
             } else if ((i & 7) == 0 || n - i <= 8) {
@@ -2090,9 +2167,22 @@ public final class Synth {
                 } else if (k > 255) {
                     k = 255;
                 }
-                y1 += ((s - y1) * k) >> 8;
-                y2 += ((y1 - y2) * k) >> 8;
-                s = y2;
+                if (q8 == 0) {
+                    y1 += ((s - y1) * k) >> 8;
+                    y2 += ((y1 - y2) * k) >> 8;
+                    s = y2;
+                } else {
+                    if (k > 250) {
+                        k = 250;
+                    }
+                    int fb = q8 + q8 * 256 / (256 - k); // fb = q + q / (1 - f): the peak stays steady
+                    if (fb > 1024) {
+                        fb = 1024;
+                    }
+                    y1 += (k * (s - y1 + ((fb * (y1 - y2)) >> 8))) >> 8;
+                    y2 += ((y1 - y2) * k) >> 8;
+                    s = sat(y2);
+                }
             }
 
             // ---- drive (cubic soft clip)

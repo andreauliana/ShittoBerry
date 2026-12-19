@@ -30,7 +30,7 @@ public class CpuDemo {
         // first-key wait on the 8707 for each PLAY mode, INIT sound (later keys come from the cache)
         String[] modes = {"NOTE", "CHORD 3 voices", "CHORD 5 voices", "PROG (rolled)", "ARP"};
         for (int m = 0; m < modes.length; m++) {
-            Synth.loadPreset(p, 0);
+            Synth.loadPreset(p, Synth.INIT_PRESET);
             if (m == 1 || m == 2) {
                 p[Synth.P_PLAY] = Synth.PLAY_CHORD;
                 p[Synth.P_VOICE] = (m == 2) ? 2 : 0;

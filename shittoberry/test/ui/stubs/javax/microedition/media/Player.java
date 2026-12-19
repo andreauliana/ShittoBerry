@@ -1,0 +1,2 @@
+package javax.microedition.media;
+public interface Player { int UNREALIZED=100,REALIZED=200,PREFETCHED=300,STARTED=400,CLOSED=0; void realize() throws Exception; void prefetch() throws Exception; void start() throws Exception; void stop() throws Exception; void close(); void deallocate(); void setLoopCount(int c); Control getControl(String s); int getState(); long setMediaTime(long t) throws Exception; void addPlayerListener(PlayerListener l); }
