@@ -17,6 +17,11 @@ public final class SynthScreen extends FullScreen {
     private static final int BG = 0x000000;
     private static final int PANEL = 0x12161B;
     private static final int SEL = 0x24300A;      // selected row: a dark lime band
+    // SEQ page has its own look: mint instead of lime, a keyboard instead of the waves
+    private static final int SEQ_SEL = 0x0F2E26;  // selected row on SEQ: a dark green band
+    private static final int MINT = 0x5CF2B0;     // SEQ accent: selected row, bar, keys that play
+    private static final int KEY_WHITE = 0xB9C0C8; // keyboard: soft white keys (no glare on black)
+    private static final int KEY_BLACK = 0x2B3138;
     private static final int LIME = 0xB6FF1A;     // hallucinated lime: selected row and waveform peaks
     private static final int WAVE_DIM = LIME;
     private static final int TRACK = 0x4A5562; // slider track: 3:1 on black, visible on a dim screen
@@ -135,6 +140,7 @@ public final class SynthScreen extends FullScreen {
     private int topRow = 0;
     private boolean seqPage = false;       // SPACE: the SEQ page (and the sequencer starts), again: SYNTH
     private int otherSel = 0;              // the selection of the page not shown, kept for coming back
+    private volatile int[] seqNotes = null; // MIDI notes the sequencer plays now: lit on the SEQ keyboard
     private volatile String seqNow = null; // what the sequencer plays now, e.g. "Dm7  IV", for the SEQ page
     private volatile int seqKey = 60;      // the sequencer's key (it moves now and then)
     private volatile int steerNote = -1;
@@ -363,7 +369,10 @@ public final class SynthScreen extends FullScreen {
         // everything is measured from the system font (it can be changed on the phone):
         // help at the bottom, the message line over it, then as many rows as leave room for the waves
         // a big font keeps 3 rows and the waves, and the help shows its first (most used) lines
-        int minInfo = seqPage ? bigFont.getHeight() + small.getHeight() + 22 : bigFont.getHeight() + 10; // the big note fits over the message line
+        // SYNTH: the waveform is the main thing, so at least ~40% of the screen goes to it;
+        // SEQ: the chord, the key and the keyboard
+        int minInfo = seqPage ? bigFont.getHeight() + 40
+                : bigFont.getHeight() + 10 + ROW_H;
         int helpN = Math.max(KEYS_LEFT.length, KEYS_RIGHT.length);
         helpN = Math.max(1, Math.min(helpN, (h - 4 - TOP - 3 * ROW_H - small.getHeight() - 6 - minInfo) / HELP_LH));
         int helpTop = h - helpN * HELP_LH - 4;
@@ -380,9 +389,9 @@ public final class SynthScreen extends FullScreen {
                 wrapY = y; // end of the list, start again: violet band drawn after the rows
             }
             if (on) {
-                g.setColor(SEL); // dark lime band: the selected row stands out
+                g.setColor(seqPage ? SEQ_SEL : SEL); // dark band: the selected row stands out
                 g.fillRect(0, y, w, ROW_H);
-                g.setColor(LIME);
+                g.setColor(seqPage ? MINT : LIME);
                 g.fillRect(0, y, 4, ROW_H);
                 g.setFont(keyFont); // name in bold
             }
@@ -394,7 +403,7 @@ public final class SynthScreen extends FullScreen {
             int by = y + (ROW_H - 5) / 2;
             g.setColor(TRACK);
             g.fillRect(bx, by, bw, 5);
-            g.setColor(on ? LIME : DIM);
+            g.setColor(on ? (seqPage ? MINT : LIME) : DIM);
             int num = (i == PRESET_ROW) ? preset : p[i];
             int den = (i == PRESET_ROW) ? Math.max(1, presetCount() - 1) : Synth.PARAM_MAX[i];
             if (i == Synth.P_PLAY) {
@@ -427,7 +436,7 @@ public final class SynthScreen extends FullScreen {
         int sy = y + 4;
         final int infoY = sy;
         if (seqPage) {
-            sy += bigFont.getHeight() + small.getHeight() + 8; // SEQ: the chord and the key on top, the waves under them
+            sy += bigFont.getHeight() + 6; // SEQ: the chord and the key on top, the keyboard under them
         }
         int sh = msgY - 4 - sy;
         int mid = sy + sh / 2;
@@ -438,7 +447,7 @@ public final class SynthScreen extends FullScreen {
         for (int x = 0; x < scope.length; x++) {
             top = Math.max(top, scope[x] & 0xFFFF);
         }
-        for (int x = 0; x < w && x < scope.length; x += 2) {
+        for (int x = 0; !seqPage && x < w && x < scope.length; x += 2) {
             int pk = (scope[x] & 0xFFFF) * half / top;
             int av = ((scope[x] >>> 16) << 1) * half / top;
             g.setColor(ACC); // peaks violet
@@ -458,11 +467,14 @@ public final class SynthScreen extends FullScreen {
             g.setFont(small);
             int k = genOn ? seqKey : lastNote;
             g.setColor(ACC2);
-            g.drawText("KEY " + Synth.keyName(k) + " " + Synth.SCALE_NAMES[p[Synth.P_SCALE]] + ":  " + Synth.scaleText(k, p),
-                    PAD, infoY + 4 + bigFont.getHeight());
+            // the key and its notes on two small lines beside the chord
+            int tx = PAD + bigFont.getAdvance(big) + 14;
+            int ty = infoY + 2 + Math.max(0, (bigFont.getHeight() - 2 * small.getHeight()) / 2);
+            g.drawText("KEY " + Synth.keyName(k) + " " + Synth.SCALE_NAMES[p[Synth.P_SCALE]], tx, ty, 0, w - tx - 2);
+            g.drawText(Synth.scaleText(k, p), tx, ty + small.getHeight(), 0, w - tx - 2);
             if (!genOn) {
-                g.setColor(HELP_LABEL);
-                g.drawText("stopped: a key starts it again", w / 2, infoY + 6);
+                g.setColor(HELP_LABEL); // over the keyboard's place: nothing plays
+                g.drawText("stopped: a key starts it again", PAD, infoY + bigFont.getHeight() + 10, 0, w - 2 * PAD);
             }
         } else if (noteWasVisible) {
             g.setFont(bigFont);
@@ -474,7 +486,11 @@ public final class SynthScreen extends FullScreen {
             g.drawText(what, PAD + bigFont.getAdvance(nt) + 8, sy + 4);
         }
         g.setFont(small);
-        if (playStart > 0 && loopMs > 0 && !busy) {
+        if (seqPage && genOn) {
+            int kh = Math.min(sh, 64);
+            drawKeyboard(g, 0, sy + (sh - kh) / 2, w, kh, p);
+        }
+        if (!seqPage && playStart > 0 && loopMs > 0 && !busy) {
             // playhead: a thin white line that runs over the waveform as the sound plays
             long el = System.currentTimeMillis() - playStart;
             if (looping) {
@@ -591,6 +607,67 @@ public final class SynthScreen extends FullScreen {
             }
         }
         return LOGO[0].length();
+    }
+
+    /**
+     * SEQ page: a three-octave keyboard. The notes that play now are lit in mint, the notes of the
+     * scale have a small green dot, the key note a violet one: you see the chord inside its scale.
+     */
+    private void drawKeyboard(Graphics g, int x0, int y0, int w, int kh, int[] q) {
+        int[] lit = genOn ? seqNotes : null;
+        int key = genOn ? seqKey : lastNote;
+        int lo = key;
+        if (lit != null) {
+            for (int k = 0; k < lit.length; k++) {
+                lo = Math.min(lo, lit[k]);
+            }
+        }
+        int start = (lo / 12) * 12; // from the C under the lowest note
+        int mask = Synth.scaleMask(key, q);
+        int nw = 21; // white keys in 3 octaves
+        int ww = w / nw;
+        int left = x0 + (w - ww * nw) / 2;
+        int dot = Math.max(3, ww / 4);
+        // white keys first, then the black ones over them
+        for (int pass = 0; pass < 2; pass++) {
+            int wi = 0;
+            for (int n = start; n < start + 36; n++) {
+                int pc = n % 12;
+                boolean black = pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
+                boolean on = false;
+                if (lit != null) {
+                    for (int k = 0; k < lit.length; k++) {
+                        on |= lit[k] == n;
+                    }
+                }
+                if (!black && pass == 0) {
+                    int x = left + wi * ww;
+                    g.setColor(on ? MINT : KEY_WHITE);
+                    g.fillRect(x, y0, ww - 1, kh);
+                    markKey(g, x + (ww - 1 - dot) / 2, y0 + kh - dot - 4, dot, pc, key, mask, on);
+                } else if (black && pass == 1) {
+                    int bw = ww * 3 / 5;
+                    int x = left + wi * ww - bw / 2 - 1;
+                    int bh = kh * 3 / 5;
+                    g.setColor(BG);
+                    g.fillRect(x - 1, y0, bw + 2, bh + 1);
+                    g.setColor(on ? MINT : KEY_BLACK);
+                    g.fillRect(x, y0, bw, bh);
+                    markKey(g, x + (bw - dot) / 2, y0 + bh - dot - 3, dot, pc, key, mask, on);
+                }
+                if (!black) {
+                    wi++;
+                }
+            }
+        }
+    }
+
+    private void markKey(Graphics g, int x, int y, int d, int pc, int key, int mask, boolean on) {
+        if ((mask & (1 << pc)) == 0) {
+            return;
+        }
+        g.setColor(pc == key % 12 ? ACC : (on ? BG : ACC2));
+        g.fillRect(x, y, d, d);
     }
 
     private void drawKeys(Graphics g, String[][] keys, int n, int x, int y, int colW, int keyColor) {
@@ -1025,7 +1102,22 @@ public final class SynthScreen extends FullScreen {
                             }
                         }
                     }
-                    if (!waitUntil(endAt, g)) {
+                    // wait for the change on the beat; a note you play meanwhile is taken at once
+                    // (the clip playing now keeps going while the steered step renders)
+                    boolean steerNow = false;
+                    while (current(g) && System.currentTimeMillis() < endAt) {
+                        if (steerNote >= 0) {
+                            steerNow = true;
+                            break;
+                        }
+                        long d = endAt - System.currentTimeMillis();
+                        try {
+                            Thread.sleep(d < 20 ? Math.max(1, d) : 20);
+                        } catch (InterruptedException e) {
+                            // keep waiting
+                        }
+                    }
+                    if (!current(g)) {
                         return;
                     }
                     if (steerNow) {
@@ -1049,6 +1141,12 @@ public final class SynthScreen extends FullScreen {
                     count++;
                     String deg = chordTxt != null ? chordTxt : (count > 1 ? Synth.roman(walk.degree(q)) : "I");
                     seqNow = Synth.noteName(note) + "  " + deg;
+                    int[] semis = Synth.playSemis(q);
+                    int[] lit = new int[semis.length];
+                    for (int k = 0; k < semis.length; k++) {
+                        lit[k] = Synth.noteOf(renderF) + semis[k];
+                    }
+                    seqNotes = lit;
                     seqKey = Synth.noteOf(walk.key());
                     publish(out, sc, err != null ? "SEQ ERR " + err
                             : "SEQ " + count + " " + Synth.noteName(note) + " " + deg);
