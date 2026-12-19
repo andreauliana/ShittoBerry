@@ -68,7 +68,7 @@ public class SeqDemo {
                             byte[] w = Synth.playArm(renderF, q, halves);
                             clips++;
                             int n = (w.length - 44) / 2;
-                            if (n != halves * Synth.halfSamples()) {
+                            if (n != (int) ((long) halves * (30000 / Synth.BPM) * Synth.RATE / 1000)) { // the ms grid of the screen
                                 bad++;
                                 System.out.println("SEQ LEN " + id + " step " + step);
                             }

@@ -500,6 +500,21 @@ public final class Synth {
         return NOTE_NAMES[((note % 12) + 12) % 12];
     }
 
+    /** Semitones (from the note it is built on) of what p plays: {0} for NOTE, the chord or arp tones. */
+    public static int[] playSemis(int[] p) {
+        return plan0(0, p, false)[0];
+    }
+
+    /** Pitch classes (bit 0 = C) of the scale in p from key note k, for the SEQ keyboard. */
+    public static int scaleMask(int k, int[] p) {
+        int[] sc = SCALES[p[P_SCALE]];
+        int m = 0;
+        for (int i = 0; i < sc.length; i++) {
+            m |= 1 << (((k + sc[i]) % 12 + 12) % 12);
+        }
+        return m;
+    }
+
     /** The notes of the scale in p from key note k, e.g. "A B C D E F# G" (for the SEQ page). */
     public static String scaleText(int k, int[] p) {
         int[] sc = SCALES[p[P_SCALE]];
