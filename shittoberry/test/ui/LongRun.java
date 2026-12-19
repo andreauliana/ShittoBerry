@@ -6,7 +6,7 @@ import sg.*;
 import java.lang.reflect.*;
 import java.util.*;
 public class LongRun {
-  static SynthScreen s; static Method kc; static Field mf,pf,gf,sp;
+  static SynthScreen s; static Method kc; static Field mf,pf,gf;
   static void key(char c) throws Exception { kc.invoke(s,c,0,0); }
   static String pname() throws Exception { Field f=SynthScreen.class.getDeclaredField("preset"); f.setAccessible(true); return Synth.PRESET_NAMES[Math.min(f.getInt(s),Synth.PRESET_MAX)]; }
   static Object get(Field f) throws Exception { return f.get(s); }
@@ -14,25 +14,24 @@ public class LongRun {
     long PH = (a.length > 0 ? Long.parseLong(a[0]) : 300) * 1000;
     s=new SynthScreen(); kc=SynthScreen.class.getDeclaredMethod("keyChar",char.class,int.class,int.class); kc.setAccessible(true);
     mf=SynthScreen.class.getDeclaredField("msg"); mf.setAccessible(true); pf=SynthScreen.class.getDeclaredField("p"); pf.setAccessible(true);
-    gf=SynthScreen.class.getDeclaredField("genOn"); gf.setAccessible(true); sp=SynthScreen.class.getDeclaredField("seqPage"); sp.setAccessible(true);
+    gf=SynthScreen.class.getDeclaredField("genOn"); gf.setAccessible(true); 
     Field so=SynthScreen.class.getDeclaredField("SYNTH_ORDER"); so.setAccessible(true); int[] sr0=(int[])so.get(null); int[] synthRows=new int[sr0.length-1]; System.arraycopy(sr0,1,synthRows,0,synthRows.length);
     int[] p=(int[])pf.get(s);
     Vector C=javax.microedition.media.Manager.CLIPS;
-    String[] names={"BASIC NOTE v3 85","next preset, CHORD v5 95","next preset, ARP v4 85 MOVE LIGHT","+3 presets, CHORD v5 90 MOVE MORE, keys steer","Q + new root, page switch every 20 s","TAPE CHORD v5 95 RESO 40 SPACE 80"};
+    String[] names={"BASIC NOTE v3 85","next preset, CHORD v5 95","next preset, ARP v4 85 MOVE LIGHT","+3 presets, CHORD v5 90 MOVE MORE, keys steer","Q + key + SPACE, ALT+G every 20 s","TAPE CHORD v5 95 RESO 40 SPACE 80"};
     int totErr=0, totHole=0, totClick=0, totClip=0, totTimbre=0, totSilent=0; long t00=System.currentTimeMillis();
     StringBuffer heap=new StringBuffer();
     key(' '); // SEQ page: starts
     for(int ph=0; ph<names.length; ph++){
       // phase setup (SEQ rows set as the B/N keys would)
       switch(ph){
-        case 1: key(' '); key('\n'); key(' '); p[Synth.P_PLAY]=1; p[Synth.P_VOICE]=2; p[Synth.P_BPM]=10; break;
-        case 2: key(' '); key('\n'); key(' '); p[Synth.P_PLAY]=2; p[Synth.P_VOICE]=1; p[Synth.P_BPM]=0; p[Synth.P_MOVE]=1; break;
-        case 3: key(' '); key('\n'); key('\n'); key('\n'); key(' '); p[Synth.P_PLAY]=1; p[Synth.P_VOICE]=2; p[Synth.P_BPM]=5; p[Synth.P_MOVE]=2; break;
+        case 1: key('\n'); p[Synth.P_PLAY]=1; p[Synth.P_VOICE]=2; p[Synth.P_BPM]=10; break;
+        case 2: key('\n'); p[Synth.P_PLAY]=2; p[Synth.P_VOICE]=1; p[Synth.P_BPM]=0; p[Synth.P_MOVE]=1; break;
+        case 3: key('\n'); key('\n'); key('\n'); p[Synth.P_PLAY]=1; p[Synth.P_VOICE]=2; p[Synth.P_BPM]=5; p[Synth.P_MOVE]=2; break;
         case 4: p[Synth.P_MOVE]=0; break;
-        case 5: key(' '); while(!pname().equals("TAPE")) { key('\n'); Thread.sleep(50);} p[Synth.P_RESO]=40; p[Synth.P_SPACE]=80; key(' '); p[Synth.P_PLAY]=1; p[Synth.P_VOICE]=2; p[Synth.P_BPM]=10; break;
+        case 5: while(!pname().equals("TAPE")) { key('\n'); Thread.sleep(50);} p[Synth.P_RESO]=40; p[Synth.P_SPACE]=80; p[Synth.P_PLAY]=1; p[Synth.P_VOICE]=2; p[Synth.P_BPM]=10; break;
       }
-      if(!(Boolean)get(sp)) key(' ');
-      if(!(Boolean)get(gf)) key('a');
+      if(!(Boolean)get(gf)) key(' ');
       Thread.sleep(1500);
       int[] timbre=new int[synthRows.length]; for(int i=0;i<timbre.length;i++) timbre[i]=p[synthRows[i]];
       int dtime=p[Synth.P_DTIME];
@@ -41,11 +40,10 @@ public class LongRun {
         String m=(String)get(mf); if(m!=null && (m.indexOf("ERR")>=0 || m.indexOf("rror")>=0 || m.indexOf("xception")>=0)){ err++; System.out.println("  msg: "+m); }
         for(int i=0;i<timbre.length;i++) if(p[synthRows[i]]!=timbre[i]){ timbreBad++; System.out.println("  timbre changed: row "+Synth.PARAM_NAMES[synthRows[i]]+" "+timbre[i]+" -> "+p[synthRows[i]]); timbre[i]=p[synthRows[i]]; }
         if(p[Synth.P_DTIME]!=dtime){ timbreBad++; dtime=p[Synth.P_DTIME]; }
-        if((ph==3 || ph==4) && now-lastKey>7000){ lastKey=now; char c=steer.charAt(k++%steer.length()); if(ph==4 && k%3==0 && (Boolean)get(sp)){ key('q'); Thread.sleep(300); } key(c); }
-        if(ph==4 && now-lastPage>20000){ lastPage=now; key(' '); }
-        if(!(Boolean)get(gf)){ System.out.println("  sequence stopped by itself!"); err++; if(!(Boolean)get(sp)) key(' '); if(!(Boolean)get(gf)) key('a'); }
+        if((ph==3 || ph==4) && now-lastKey>7000){ lastKey=now; char c=steer.charAt(k++%steer.length()); if(ph==4 && k%3==0){ key('q'); Thread.sleep(300); key(c); key(' '); } else key(c); }
+        if(ph==4 && now-lastPage>20000){ lastPage=now; key('/'); }
+        if(!(Boolean)get(gf)){ System.out.println("  sequence stopped by itself!"); err++; key(' '); }
       }
-      if(ph==4 && !(Boolean)get(sp)) key(' ');
       // clip analysis for the phase
       int n=C.size()-c0, hole=0, click=0, clip=0, silent=0; long minD=1<<30, maxD=0, sumD=0, worstHole=0;
       for(int i=c0;i<C.size();i++){ long[] c=(long[])C.elementAt(i); if(c[2]==0) continue; long d=c[1]*1000/2/c[2]; minD=Math.min(minD,d); maxD=Math.max(maxD,d); sumD+=d;

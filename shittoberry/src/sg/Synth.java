@@ -707,7 +707,8 @@ public final class Synth {
         int[] x = {0x9E3779B9 ^ (p[P_SEED] * 7919 + 1)};
         x[0] = xorshift(x[0]);
         int n = scaleSize(p);
-        int count = 2 + rollPick(x, COUNT_W);
+        rollPick(x, COUNT_W); // (kept: same rolls as before for the chords)
+        int count = 4; // always four chords: ALT+G / SEQ play them one bar each
         Prog g = new Prog();
         g.deg = new int[count];
         g.shape = new int[count];
@@ -759,6 +760,11 @@ public final class Synth {
             g.half[big]--;
         }
         return g;
+    }
+
+    /** How many chord colours there are for v voices (0 = 3 voices). */
+    public static int shapeCount(int v) {
+        return SHAPES[v].length;
     }
 
     /** A weighted chord colour for v voices from a roll r in 0..999 (ARM uses it chord by chord). */

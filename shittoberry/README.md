@@ -70,7 +70,7 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 | `Invio` | Preset successivo (poi i tuoi INT 1-9) |
 | `ALT+I` / `ALT+O` | volume - / + (a passi di 10, tasti con - e +) |
 | `R` | Repeat: rigioca l'ultima nota (`M` non fa nulla: è troppo vicino a B/N) |
-| `Spazio` | schermo SYNTH ↔ SEQ; entrando in SEQ la sequenza parte da sola (continua anche su SYNTH, `Q` ferma) |
+| `Spazio` / `ALT+G` | 4 accordi in loop dalla nota suonata (di nuovo = accordi nuovi), `Q` ferma |
 | `ALT+L` | Loop dello stesso suono, per campionare toni lunghi |
 | `Q` | Stop |
 | `ALT+1..9` | LOAD di INT n (menu secondario = carica) |
@@ -82,24 +82,15 @@ Se `rapc` da riga di comando dà problemi: apri `JDE.exe`, nuovo workspace e pro
 
 Riga di stato: `render Xms  start Yms  ZKB`. **Questi due tempi sono il dato decisivo**: mandameli dopo la prima prova.
 
-## Come si usa (v2.0: due schermi)
+## Come si usa (v2.2: uno schermo, ALT+G = 4 accordi)
 
-L'app ha **due schermi**, e `SPACE` (il tasto grande) passa dall'uno all'altro:
+Uno schermo solo, come nella v1.9: in alto la lista (SOUND, SHAPE, FX, poi le righe **SEQ** in verde in fondo), in mezzo l'onda, in basso l'aiuto.
 
-- **SYNTH**: il timbro. PRESET, SOUND e FX. Premi un tasto nota e senti il suono (in NOTE una nota sola, per ascoltare bene il timbro).
-- **SEQ**: il sequencer generativo, l'unica funzione generativa (`ALT+G` non c'è più). Quando entri, la sequenza parte da sola dall'ultima nota (la root) e va avanti all'infinito: nota dopo nota, accordo dopo accordo o arpeggio dopo arpeggio secondo PLAY, finché non premi `Q`. Lo schermo fa da piccolo tutorial: in grande l'accordo o la nota che suona adesso con il grado (es. `D4  iv7`), sotto la tonalità, la scala e le sue note (es. `KEY A MINOR:  A B C D E F G`). Mentre la sequenza suona, **la root resta ferma**: la nota che premi diventa subito il prossimo accordo (o la prossima nota) della sequenza, costruito su quella nota dentro la scala, e poi la sequenza riprende da sola da lì. Per cambiare root: `Q` e poi il tasto della nuova root (su SEQ, a sequenza ferma, un tasto la fa ripartire da quella nota).
-
-**Frasi**: ogni accordo dura 8-14 mezzi battiti (2,8-4,9 s a 85 BPM, 2,5-4,4 s a 95), mai lo stesso accordo due volte di fila, e un cambio di tonalità arriva solo dopo almeno 4 accordi nella stessa tonalità (in media ogni 28 accordi con 3 voci, 17 con 4, 10 con 5).
-
-**VOICES decide quanto è complessa la sequenza**: con 3 voci triadi quasi sempre semplici (26% con un colore sus), mosse per quinte, quarte e terze e pochi cambi di tonalità; con 4 un misto (58% colorati); con 5 accordi ricchi (9, 6/9, soul, 61%), salti più ampi e insoliti (7/4, 11/8, 13/8), il doppio dei cambi di tonalità e i **rivolti**: metà degli accordi ha un'altra nota dell'accordo al basso (scritto `inv1` / `inv2`). Con 3 e 4 voci le voci si muovono già per la nota più vicina.
-
-L'aiuto in basso cambia con lo schermo: su SEQ dice `A-L` prossimo accordo, `Q, key` nuova root, `SPACE` torna a SYNTH.
-
-**Catena del suono**: SEQ decide solo note, accordi e durate. Ogni passo della sequenza è **una nota del synth**: l'oscillatore, poi l'inviluppo (ATTACK all'inizio del passo, sustain pieno, RELEASE alla fine del passo), poi gli effetti **in coda** su tutto il suono: CHORUS, poi SPACE (riverbero + delay), poi il livello. Prima di v2.0 in sequenza l'inviluppo non c'era (il passo era un loop tenuto), per questo ATTACK e RELEASE non si sentivano.
-
-Torni su SYNTH con `SPACE` e **la sequenza continua**: puoi cambiare il suono mentre suona (ogni passo legge i parametri del momento). `Q` ferma sempre. La sequenza non cambia mai il timbro.
-
-PLAY ha solo `NOTE`, `CHORD`, `ARP`: PROG non c'è più. In SEQ gli accordi sono sempre una progressione generata (modale, mai due uguali di fila, niente diminuiti, a volte un colore sus/add9/6). Un vecchio INT salvato in PROG si vede come CHORD.
+- **Tasto nota** (A-L, diesis W E T Y U O P): suona la nota (o l'accordo / arpeggio, secondo PLAY) con il suono scelto. Note corte, 1-3 s.
+- **`ALT+G` o `SPACE`**: **genera 4 accordi** dalla nota che hai suonato, nella scala scelta, **una battuta ciascuno a 85 BPM** (2,8 s), e li ripete in loop finché premi `Q`. I 4 accordi sono sempre diversi uno dall'altro, mai diminuiti, l'ultimo porta di nuovo al primo; a volte un colore (sus, add9, 6, 7). Con 5 voci un accordo sì e uno no è in rivolto.
+- Mentre suonano: **un tasto nota** = 4 accordi nuovi su quella nota; **`ALT+G` / `SPACE` di nuovo** = 4 accordi nuovi sulla stessa nota; `Q` ferma.
+- Sull'onda compaiono l'accordo che suona (es. `G4  v7`) e sotto una **tastiera** di 3 ottave con le note accese (puntino verde = nota della scala, viola = la tonica). Nella riga dei messaggi la scala e i 4 accordi (es. `C MINOR  2/4: i7 VI7 v7 III6`).
+- Ogni accordo è un clip di esattamente una battuta, che resta in memoria: dopo il primo giro non si calcola più niente e i cambi sono puntuali anche sull'8707 (si ricalcola solo l'accordo di cui cambi il suono). Il preset non viene mai toccato.
 
 `R` risuona l'ultimo suono, `ALT+L` lo ripete in loop per campionarlo. Ogni passo della sequenza suona come loop continuo finché il successivo non è pronto, quindi non ci sono silenzi anche se il calcolo è lento; i cambi cadono sui mezzi battiti a 85 BPM.
 
