@@ -363,9 +363,9 @@ public final class SynthScreen extends FullScreen {
         // everything is measured from the system font (it can be changed on the phone):
         // help at the bottom, the message line over it, then as many rows as leave room for the waves
         // a big font keeps 3 rows and the waves, and the help shows its first (most used) lines
-        int minInfo = seqPage ? bigFont.getHeight() + small.getHeight() + 22 : 30;
+        int minInfo = seqPage ? bigFont.getHeight() + small.getHeight() + 22 : bigFont.getHeight() + 10; // the big note fits over the message line
         int helpN = Math.max(KEYS_LEFT.length, KEYS_RIGHT.length);
-        helpN = Math.max(2, Math.min(helpN, (h - 4 - TOP - 3 * ROW_H - small.getHeight() - 6 - minInfo) / HELP_LH));
+        helpN = Math.max(1, Math.min(helpN, (h - 4 - TOP - 3 * ROW_H - small.getHeight() - 6 - minInfo) / HELP_LH));
         int helpTop = h - helpN * HELP_LH - 4;
         int msgY = helpTop - small.getHeight() - 6;
         final int vis = Math.min(nRows, Math.min(VISIBLE, Math.max(3, (msgY - minInfo - TOP) / ROW_H)));
