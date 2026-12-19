@@ -1684,7 +1684,7 @@ public final class Synth {
 
     /**
      * One ARM step as a WAV of exactly `halves` half beats: a bar-long seamless loop (or the arp
-     * pattern) repeated to the length, with 10 ms fades at both ends so a change of player never
+     * pattern) repeated to the length, with short fades at both ends so a change of player never
      * clicks. If the next step is late the player loops it and it still fades in and out.
      */
     public static byte[] playArm(int f100, int[] p, int halves) {
@@ -1699,7 +1699,8 @@ public final class Synth {
         if (mode != PLAY_NOTE && mode != PLAY_CHORD) {
             lp = renderPcm(base, p, true);
         }
-        int n = Math.max(1, halves) * half;
+        // exactly the step on the ms grid the screen counts (30000 / BPM ms per half beat)
+        int n = (int) ((long) Math.max(1, halves) * (30000 / BPM) * RATE / 1000);
         short[] out = new short[n];
         if (mode == PLAY_NOTE || mode == PLAY_CHORD) {
             // the step is ONE note of the synth: the dry bar repeated to the step, shaped by
@@ -1726,10 +1727,14 @@ public final class Synth {
                 }
             }
         }
-        int fade = Math.min(RATE / 100, n / 4);
-        for (int i = 0; i < fade; i++) {
-            out[i] = (short) (out[i] * i / fade);
-            out[n - 1 - i] = (short) (out[n - 1 - i] * i / fade);
+        // 8 ms in, 25 ms out: the next step starts within the fade-out, so the cut is silent
+        int fin = Math.min(RATE / 125, n / 4);
+        int fout = Math.min(RATE / 40, n / 4);
+        for (int i = 0; i < fin; i++) {
+            out[i] = (short) (out[i] * i / fin);
+        }
+        for (int i = 0; i < fout; i++) {
+            out[n - 1 - i] = (short) (out[n - 1 - i] * i / fout);
         }
         return toWav(out);
     }

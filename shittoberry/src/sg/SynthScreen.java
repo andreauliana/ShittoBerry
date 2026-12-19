@@ -1018,21 +1018,14 @@ public final class SynthScreen extends FullScreen {
                         sc = new int[scope.length];
                         buildScope(out, sc);
                     }
-                    // wait for the change on the grid; a note you play meanwhile is taken at once
-                    // (the clip playing now keeps looping while the new step renders)
-                    boolean steerNow = false;
-                    while (current(g) && System.currentTimeMillis() < endAt) {
-                        if (steerNote >= 0) {
-                            steerNow = true;
-                            break;
-                        }
-                        try {
-                            Thread.sleep(20);
-                        } catch (InterruptedException e) {
-                            // keep waiting
+                    if (out != null) {
+                        synchronized (audio) {
+                            if (current(g)) {
+                                audio.prepare(out, true); // ready now, started exactly on the beat
+                            }
                         }
                     }
-                    if (!current(g)) {
+                    if (!waitUntil(endAt, g)) {
                         return;
                     }
                     if (steerNow) {
