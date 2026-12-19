@@ -31,8 +31,10 @@ public final class SynthScreen extends FullScreen {
     private static final String BLACK = "wetyuop";
     private static final int[] BLACK_OFF = {1, 3, 6, 8, 10, 13, 15};
 
-    private static final int ROW_H = 14;
-    private static final int TOP = 20;
+    // the phone's system font can be changed by the user (family and size): rows, help lines and
+    // the bar column are measured from the fonts at start-up, nothing assumes a font
+    private int ROW_H = 14;
+    private int TOP = 20; // top of the list: under the status bar (from the font)
 
     private final int[] p = Synth.defaults();
     private final AudioOut audio = new AudioOut();
@@ -49,32 +51,36 @@ public final class SynthScreen extends FullScreen {
 
     private static final int VISIBLE = 6;
 
-    // ---- parameter list order, in four groups (sel is a position in ORDER)
+    // ---- two pages, SPACE switches: SYNTH (the timbre) and SEQ (the generative sequencer)
     private static final int PRESET_ROW = -1; // first row of the list: the preset, chosen with B / N or the wheel
-    private static final int[] ORDER = {
-        // SOUND + FX: the timbre (what a preset sets)
-        PRESET_ROW, Synth.P_ENGINE, Synth.P_TIMBRE,
-        Synth.P_ATTACK, Synth.P_LENGTH, Synth.P_RELEASE, Synth.P_CUTOFF,
-        Synth.P_SPACE, Synth.P_CHORUS, Synth.P_DRIVE, Synth.P_CRUSH, Synth.P_LFO_RATE, Synth.P_LFO_DEPTH,
-        // COMPOSE: the engine behind it, from the note you press (presets never touch it)
-        Synth.P_PLAY, Synth.P_SCALE, Synth.P_VOICE
+    // SYNTH page: SOUND + FX, the timbre (what a preset sets)
+    private static final int[] SYNTH_ORDER = {
+        // fewer rows (v2.0): LENGTH comes from the preset (SEQ sets its own), the LFO is one row
+        PRESET_ROW, Synth.P_ENGINE, Synth.P_TIMBRE, Synth.P_CUTOFF, Synth.P_RESO,
+        Synth.P_ATTACK, Synth.P_RELEASE, Synth.P_LFO_DEPTH,
+        // FX: in the queue, after the synth, on the whole sound (chords and sequence too)
+        Synth.P_SPACE, Synth.P_CHORUS, Synth.P_DRIVE, Synth.P_CRUSH
     };
-    private static final int[] GROUP_START = {0, 7, 13};
-    private static final String[] GROUP_NAMES = {"SOUND", "FX", "COMPOSE"};
+    private static final int[] SYNTH_GROUPS = {0, 5, 8};
+    private static final String[] SYNTH_GROUP_NAMES = {"SOUND", "SHAPE", "FX"};
+    // SEQ page: how the sequencer plays from the note you press (presets never touch it)
+    private static final int[] SEQ_ORDER = {Synth.P_PLAY, Synth.P_SCALE, Synth.P_VOICE, Synth.P_BPM, Synth.P_MOVE};
+    private static final int[] SEQ_GROUPS = {0};
+    private static final String[] SEQ_GROUP_NAMES = {"SEQ"};
 
     /** One-line hint shown when a parameter is selected (indexed by Synth.P_*). */
     private static final String[] HINT = {
         "ENGINE: SINE TRI SQUARE SUPER",
         "TONE: 0 = pure, 100 = rich / nasal",
         "COLOR: detune, FM ratio, brightness",
-        "LENGTH: how long a note or chord lasts",
-        "ATTACK: fade-in time",
-        "DECAY: 0 = short blip, 100 = sustained",
+        "LENGTH: note length (SEQ sets its own)",
+        "ATTACK: fade-in, up to 2 s (swell)",
+        "SUSTAIN: level it holds, 0 = fades away",
         "CUTOFF: lowpass, closes as the note fades",
         "CRUSH: AKAI 12bit, SB 8bit 22/11k, FT, MOD",
         "DRIVE: soft saturation",
         "LFO RATE: speed of the slow sweep",
-        "LFO DEPTH: sweep amount (filter)",
+        "LFO: slow wobble (speed from the preset)",
         "LFO DEST: what wobbles",
         "PLAY: NOTE CHORD PROG ARP",
         "SCALE: notes the chords use",
@@ -88,35 +94,53 @@ public final class SynthScreen extends FullScreen {
         "SEED",
         "DEG",
         "SHAPE",
-        "CHORUS: off, 80s chorus, vibrato"
+        "CHORUS: off, 80s chorus, vibrato",
+        "DECAY: time to fall to SUSTAIN",
+        "MOVE: filter moves by itself (off/light/more)",
+        "BPM: tempo, 85 (reference) to 95",
+        "RESO: filter resonance (with CUTOFF < 100)"
     };
 
-    // bottom help, always visible: main keys on the left, extra functions on the right
+    // bottom help, always visible (most used first: a big font shows only the first lines): main keys on the left, extra functions on the right
     private static final String[][] KEYS_LEFT = {
+        {"SPACE  Q", "seq page / stop"},
         {"C  V", "list up / down"},
         {"B  N", "value - / +"},
         {"Z  X", "octave"},
-        {"ENTER", "next preset / INT"},
-        {"SPACE  Q", "arm / stop"}
+        {"ENTER", "next preset / INT"}
+    };
+    // the same column on the SEQ page: what the keys do while the sequence plays
+    private static final String[][] KEYS_LEFT_SEQ = {
+        {"SPACE  Q", "synth page / stop"},
+        {"C  V", "list up / down"},
+        {"B  N", "value - / +"},
+        {"A-L", "next chord there"},
+        {"Q, key", "new root"}
     };
     // functions on ALT, kept apart in their own column and colour
     private static final String[][] KEYS_RIGHT = {
-        {"ALT+G", "gen: auto idea"},
         {"ALT+L", "loop to sample"},
         {"ALT+1-9", "LOAD INT n"},
         {"CAP+1-9", "SAVE INT n"},
         {"R", "play again"},
         {"ALT+I O", "volume - / +"}
     };
-    private static final int HELP_LH = 11; // line height of the bottom help
+    private int HELP_LH = 11; // line height of the bottom help (from the font)
+    private int barX = 78;    // where the value bars start: after the longest row name
     private static final int HELP_KEY = 0xC8CDD3;   // greys for the help: keys light, labels darker
     private static final int HELP_LABEL = 0x8A929C;
     private static final int PAD = 8;
 
     private int sel = 0;
     private int topRow = 0;
+    private boolean seqPage = false;       // SPACE: the SEQ page (and the sequencer starts), again: SYNTH
+    private int otherSel = 0;              // the selection of the page not shown, kept for coming back
+    private volatile String seqNow = null; // what the sequencer plays now, e.g. "Dm7  IV", for the SEQ page
+    private volatile int seqKey = 60;      // the sequencer's key (it moves now and then)
+    private volatile int steerNote = -1;
+    private int steerRoot = 60;            // the root SEQ started from (what lastNote was then)   // a key played while SEQ runs: the next chord goes there, root stays
     private int lastMove = 1;
-    private int preset = 0;
+    private int preset = Synth.INIT_PRESET;
     private int octave = 4;
     private int lastNote = 60;
     private boolean hold = false;
@@ -125,12 +149,11 @@ public final class SynthScreen extends FullScreen {
     private long noteShownAt = 0;          // ...then for NOTE_MS more, and the waveform is left alone
     private boolean noteWasVisible = true;
     private static final int NOTE_MS = 3000;
-    private boolean orchestra = false;
     // micro animations: a playhead over the waveform and a dot that beats at 85 BPM (ARM / loop)
     private long playStart = 0;            // when the sound on screen started
     private int loopMs = 0;                // its length
     private boolean looping = false;
-    private int volume = 80;               // ALT+I / ALT+O, the player's VolumeControl (WAV output)     // ALT+G: ARM also changes instrument now and then
+    private int volume = 80;               // ALT+I / ALT+O, the player's VolumeControl (WAV output)
     private volatile int genSeed = 1;      // seed of the GEN walk: same seed + same key = same walk
     private boolean diceLock = false;      // after a recall: keys transpose the stored roll
     private String flash = null;           // SAVE / LOAD feedback: a short lime sweep
@@ -170,6 +193,19 @@ public final class SynthScreen extends FullScreen {
         if (bigFont == null) {
             bigFont = small;
         }
+        ROW_H = Math.max(14, Math.max(small.getHeight(), keyFont.getHeight()) + 3);
+        HELP_LH = Math.max(11, Math.max(keyFont.getHeight(), labelFont.getHeight()));
+        TOP = Math.max(20, small.getHeight() + 8);
+        int nameW = keyFont.getAdvance("PRESET");
+        for (int k = 0; k < SYNTH_ORDER.length; k++) {
+            if (SYNTH_ORDER[k] >= 0) {
+                nameW = Math.max(nameW, keyFont.getAdvance(Synth.PARAM_NAMES[SYNTH_ORDER[k]]));
+            }
+        }
+        for (int k = 0; k < SEQ_ORDER.length; k++) {
+            nameW = Math.max(nameW, keyFont.getAdvance(Synth.PARAM_NAMES[SEQ_ORDER[k]]));
+        }
+        barX = 8 + nameW + 10;
         try {
             mem = new Memory();
         } catch (Throwable t) {
@@ -288,7 +324,7 @@ public final class SynthScreen extends FullScreen {
         g.drawText("BERRY", 4 + logoW + 2, 6);
         // the audio output is named only when it is not the normal WAV (DEL switches to MIDI / TONE)
         String out = audio.name();
-        String nn = (genOn ? "ARM " : "") + ("WAV".equals(out) ? "" : out + " ") + "OCT " + octave + " " + Synth.noteName(lastNote)
+        String nn = (seqPage ? "SEQ PAGE " : (genOn ? "SEQ ON " : "")) + ("WAV".equals(out) ? "" : out + " ") + "OCT " + octave + " " + Synth.noteName(lastNote)
                 + (hold ? " HOLD" : "");
         g.setColor(FG);
         int nx = w - 6 - small.getAdvance(nn);
@@ -322,14 +358,23 @@ public final class SynthScreen extends FullScreen {
 
         int y = TOP;
         // the list goes round (C / V wrap): the window follows the selection in that circle
-        final int nRows = ORDER.length;
+        final int nRows = order().length;
         int wrapY = -1;
-        if ((sel - topRow + nRows) % nRows >= VISIBLE) {
-            topRow = lastMove > 0 ? (sel - VISIBLE + 1 + nRows) % nRows : sel;
+        // everything is measured from the system font (it can be changed on the phone):
+        // help at the bottom, the message line over it, then as many rows as leave room for the waves
+        // a big font keeps 3 rows and the waves, and the help shows its first (most used) lines
+        int minInfo = seqPage ? bigFont.getHeight() + small.getHeight() + 22 : bigFont.getHeight() + 10; // the big note fits over the message line
+        int helpN = Math.max(KEYS_LEFT.length, KEYS_RIGHT.length);
+        helpN = Math.max(1, Math.min(helpN, (h - 4 - TOP - 3 * ROW_H - small.getHeight() - 6 - minInfo) / HELP_LH));
+        int helpTop = h - helpN * HELP_LH - 4;
+        int msgY = helpTop - small.getHeight() - 6;
+        final int vis = Math.min(nRows, Math.min(VISIBLE, Math.max(3, (msgY - minInfo - TOP) / ROW_H)));
+        if ((sel - topRow + nRows) % nRows >= vis) {
+            topRow = lastMove > 0 ? (sel - vis + 1 + nRows) % nRows : sel;
         }
-        for (int j = 0; j < VISIBLE; j++) {
+        for (int j = 0; j < vis; j++) {
             int row = (topRow + j) % nRows;
-            int i = ORDER[row];
+            int i = order()[row];
             boolean on = (row == sel);
             if (row == 0 && j > 0) {
                 wrapY = y; // end of the list, start again: violet band drawn after the rows
@@ -341,13 +386,14 @@ public final class SynthScreen extends FullScreen {
                 g.fillRect(0, y, 4, ROW_H);
                 g.setFont(keyFont); // name in bold
             }
-            // COMPOSE rows (the generative engine) have their names in soft green, the timbre in grey
-            g.setColor(on ? FG : (groupOf(row) == GROUP_START.length - 1 ? ACC2 : DIM));
+            // SEQ rows (the generative engine) have their names in soft green, the timbre in grey
+            g.setColor(on ? FG : (seqPage ? ACC2 : DIM));
             g.drawText(i == PRESET_ROW ? "PRESET" : Synth.PARAM_NAMES[i], 8, y + 2);
-            int bx = 78;
-            int bw = 130;
+            int bx = barX;
+            int bw = Math.max(30, w - bx - small.getAdvance("INT 9 FALLDANCE") - 16);
+            int by = y + (ROW_H - 5) / 2;
             g.setColor(TRACK);
-            g.fillRect(bx, y + 5, bw, 5);
+            g.fillRect(bx, by, bw, 5);
             g.setColor(on ? LIME : DIM);
             int num = (i == PRESET_ROW) ? preset : p[i];
             int den = (i == PRESET_ROW) ? Math.max(1, presetCount() - 1) : Synth.PARAM_MAX[i];
@@ -364,7 +410,7 @@ public final class SynthScreen extends FullScreen {
                     }
                 }
             }
-            g.fillRect(bx, y + 5, bw * num / den, 5);
+            g.fillRect(bx, by, bw * num / den, 5);
             g.setColor(FG);
             String val = (i == PRESET_ROW) ? presetName(preset)
                     : (i == Synth.P_PLAY ? UI_PLAY[uiPlay(p)] : Synth.valueText(p, i));
@@ -378,9 +424,11 @@ public final class SynthScreen extends FullScreen {
             g.fillRect(0, wrapY, w, 2);
         }
 
-        int helpTop = h - Math.max(KEYS_LEFT.length, KEYS_RIGHT.length) * HELP_LH - 4;
-        int msgY = helpTop - 18;
         int sy = y + 4;
+        final int infoY = sy;
+        if (seqPage) {
+            sy += bigFont.getHeight() + small.getHeight() + 8; // SEQ: the chord and the key on top, the waves under them
+        }
         int sh = msgY - 4 - sy;
         int mid = sy + sh / 2;
         // waveform, no frame: thin bars (every other pixel, half the drawing work), the peaks in
@@ -401,7 +449,22 @@ public final class SynthScreen extends FullScreen {
         // the note you played, large, over the waveform (with what it plays: chord, prog, arp...)
         // shown when a key is pressed, gone a few seconds after the sound starts: then only the waves
         noteWasVisible = noteVisible();
-        if (noteWasVisible) {
+        if (seqPage) {
+            // SEQ page, a small tutorial: what plays now, the key and the notes of its scale
+            g.setFont(bigFont);
+            String big = seqNow != null && genOn ? seqNow : Synth.noteName(lastNote);
+            g.setColor(FG);
+            g.drawText(big, PAD, infoY + 2);
+            g.setFont(small);
+            int k = genOn ? seqKey : lastNote;
+            g.setColor(ACC2);
+            g.drawText("KEY " + Synth.keyName(k) + " " + Synth.SCALE_NAMES[p[Synth.P_SCALE]] + ":  " + Synth.scaleText(k, p),
+                    PAD, infoY + 4 + bigFont.getHeight());
+            if (!genOn) {
+                g.setColor(HELP_LABEL);
+                g.drawText("stopped: a key starts it again", w / 2, infoY + 6);
+            }
+        } else if (noteWasVisible) {
             g.setFont(bigFont);
             String nt = Synth.noteName(lastNote);
             g.setColor(FG); // plain white, no edge (Andrea's choice)
@@ -437,20 +500,20 @@ public final class SynthScreen extends FullScreen {
             g.drawText("RENDER " + pc + "%", 20, mid - 12 - 1);
         }
 
-        String gn = GROUP_NAMES[groupOf(sel)];
+        String gn = (seqPage ? SEQ_GROUP_NAMES : SYNTH_GROUP_NAMES)[groupOf(sel)];
         int gw = small.getAdvance(gn);
         if (flash == null && armedTag != null) {
             // CAP / ALT is down: the tag waits, outlined, for the number
             int tw = small.getAdvance(armedTag) + 8;
             int tx = w - PAD - tw;
             g.setColor(LIME);
-            g.drawRect(tx, msgY - 1, tw, 14);
+            g.drawRect(tx, msgY - 1, tw, small.getHeight() + 3);
             g.drawText(armedTag, tx + 4, msgY);
             gw = tw;
         } else if (flash != null) {
             // SAVE / LOAD: a small lime tag where the group name sits; it fills in, then blinks off
             int tw = small.getAdvance(flash) + 8;
-            int th = 14; // small font is 11 px
+            int th = small.getHeight() + 3;
             int tx = w - PAD - tw;
             int f = flashFrame;
             g.setColor(LIME);
@@ -471,11 +534,11 @@ public final class SynthScreen extends FullScreen {
         g.drawText(msg, PAD, msgY, 0, w - 3 * PAD - gw); // clipped before the group name
 
         // bottom help: two columns, keys bold in orange, what they do in white
-        drawKeys(g, KEYS_LEFT, PAD, helpTop, HELP_KEY);
-        drawKeys(g, KEYS_RIGHT, w / 2 + PAD, helpTop, ACC);
+        drawKeys(g, seqPage ? KEYS_LEFT_SEQ : KEYS_LEFT, helpN, PAD, helpTop, w / 2 - PAD, HELP_KEY);
+        drawKeys(g, KEYS_RIGHT, helpN, w / 2 + PAD, helpTop, w / 2 - 2 * PAD, ACC);
         g.setFont(small);
         // END on the last row of the list, wherever it is on screen
-        for (int j = 0; j < VISIBLE; j++) {
+        for (int j = 0; j < vis; j++) {
             if ((topRow + j) % nRows == nRows - 1) {
                 g.setColor(ACC2);
                 g.drawText("END", w - 6 - small.getAdvance("END"), TOP + j * ROW_H + 2);
@@ -530,27 +593,32 @@ public final class SynthScreen extends FullScreen {
         return LOGO[0].length();
     }
 
-    private void drawKeys(Graphics g, String[][] keys, int x, int y, int keyColor) {
+    private void drawKeys(Graphics g, String[][] keys, int n, int x, int y, int colW, int keyColor) {
         int kw = 0;
         g.setFont(keyFont);
         for (int k = 0; k < keys.length; k++) {
             kw = Math.max(kw, keyFont.getAdvance(keys[k][0]));
         }
-        for (int k = 0; k < keys.length; k++) {
+        for (int k = 0; k < keys.length && k < n; k++) {
             int ly = y + k * HELP_LH;
             g.setFont(keyFont);
             g.setColor(keyColor);
             g.drawText(keys[k][0], x, ly);
             g.setFont(labelFont);
             g.setColor(HELP_LABEL);
-            g.drawText(keys[k][1], x + kw + 6, ly);
+            g.drawText(keys[k][1], x + kw + 6, ly, 0, Math.max(0, colW - kw - 6)); // clipped to its column
         }
     }
 
-    private static int groupOf(int row) {
+    private int[] order() {
+        return seqPage ? SEQ_ORDER : SYNTH_ORDER;
+    }
+
+    private int groupOf(int row) {
+        int[] gs = seqPage ? SEQ_GROUPS : SYNTH_GROUPS;
         int gIdx = 0;
-        for (int k = 0; k < GROUP_START.length; k++) {
-            if (row >= GROUP_START[k]) {
+        for (int k = 0; k < gs.length; k++) {
+            if (row >= gs[k]) {
                 gIdx = k;
             }
         }
@@ -596,9 +664,14 @@ public final class SynthScreen extends FullScreen {
     private void trigger() {
         int[] q = new int[Synth.NPARAMS];
         System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
+        Synth.useTempo(q);
+        if (genOn) {
+            steerRoot = lastNote;
+            steerNote = -1;
+        }
         worker.request(genOn ? Worker.GEN : Worker.PLAY, lastNote, q, hold);
         noteFresh = true;
-        msg = genOn ? "ARM start..." : "render...";
+        msg = genOn ? "SEQ start..." : "render...";
         invalidate();
     }
 
@@ -863,25 +936,22 @@ public final class SynthScreen extends FullScreen {
             long endAt = 0;
             int count = 0;
             int lastDeg = 0; // starts on the root (I)
-            int sectionLeft = walk.section();
-            String changed = null;
             try {
                 while (current(g)) {
-                    if (orchestra && count > 0 && --sectionLeft <= 0) {
-                        // orchestrina: at the end of a section (sqrt2 / sqrt3 / phi long) another
-                        // instrument takes over when the walk's prime gap is a multiple of 6; same role only
-                        sectionLeft = walk.section();
-                        if (walk.primeGap() % 6 == 0 && slotOf(preset) < 0) {
-                            int nx = Synth.ensemble(p, preset, walk.roll(997));
-                            if (nx >= 0) {
-                                preset = nx;
-                                Synth.loadSound(p, nx);
-                                changed = Synth.PRESET_NAMES[nx];
-                            }
-                        }
-                    }
                     int[] q = new int[Synth.NPARAMS];
                     System.arraycopy(p, 0, q, 0, Synth.NPARAMS);
+                    Synth.useTempo(q); // the BPM row is read live, step by step
+                    boolean steered = false;
+                    int st = steerNote;
+                    if (st >= 0) {
+                        steerNote = -1;
+                        walk.steer(Synth.freq100(st), q); // your note: the next step goes there
+                        f = walk.current();
+                        steered = true;
+                        if (count == 0) {
+                            count = 1; // past the opening root drone: straight to the chords
+                        }
+                    }
                     int renderF = f;
                     int mode = q[Synth.P_PLAY];
                     String chordTxt = null;
@@ -892,7 +962,7 @@ public final class SynthScreen extends FullScreen {
                             q[Synth.P_LENGTH] = Math.min(q[Synth.P_LENGTH], 15);
                         }
                     } else {
-                        walk.form(p, q);               // hidden: sqrt2 / sqrt3 / phi shape time and filter
+                        walk.moveFilter(p, q); // only if MOVE is on (SEQ page): the filter breathes
                         if (mode == Synth.PLAY_CHORD || mode == Synth.PLAY_PROG) {
                             // chord by chord: the walk IS the progression (diatonic, in the walk's key).
                             // PROG gives each chord a colour (sus, add9, 6...), CHORD keeps it plain.
@@ -901,17 +971,26 @@ public final class SynthScreen extends FullScreen {
                             // diminished one (a third up instead); a few tries at most
                             int size = Synth.scaleSize(q);
                             d %= size;
-                            for (int t = 0; t < size && (d == lastDeg || Synth.diminished(q, d)); t++) {
+                            for (int t = 0; t < size && ((d == lastDeg && !steered) || Synth.diminished(q, d)); t++) {
                                 d = (d + (d == lastDeg ? 3 : 2)) % size;
                             }
                             lastDeg = d;
                             q[Synth.P_DEG] = 7 + d;
                             q[Synth.P_PLAY] = Synth.PLAY_CHORD;
-                            q[Synth.P_SHAPE] = (mode == Synth.PLAY_PROG) ? Synth.shapeOf(q[Synth.P_VOICE], walk.roll(1000)) : 0;
+                            // a colour now and then (sus, add9, 6...): the sequencer's progression
+                            q[Synth.P_SHAPE] = Synth.shapeOf(q[Synth.P_VOICE], walk.roll(1000));
+                            // 5 voices: now and then an inversion, another chord tone in the bass
+                            // (3 and 4 voices already move by the nearest tones, close voice leading)
+                            int inv = 0;
+                            if (q[Synth.P_VOICE] == 2) {
+                                int r = walk.roll(10);
+                                inv = r < 5 ? 0 : (r < 8 ? 1 : 2);
+                            }
+                            q[Synth.P_PROG] = inv;
                             // a seamless loop of about 2 s of work on the 8707 whatever the voices (at the
                             // fast 8 kHz rate that is about 4 voice-seconds), ready well before the step ends
                             renderF = walk.key();
-                            chordTxt = Synth.chordName(q, d, q[Synth.P_SHAPE]);
+                            chordTxt = Synth.chordName(q, d, q[Synth.P_SHAPE]) + (inv > 0 ? " inv" + inv : "");
                         }
                     }
                     // how long this step holds, in half beats on the 85 BPM grid: the first (the root
@@ -939,8 +1018,26 @@ public final class SynthScreen extends FullScreen {
                         sc = new int[scope.length];
                         buildScope(out, sc);
                     }
-                    if (!waitUntil(endAt, g)) {
+                    // wait for the change on the grid; a note you play meanwhile is taken at once
+                    // (the clip playing now keeps looping while the new step renders)
+                    boolean steerNow = false;
+                    while (current(g) && System.currentTimeMillis() < endAt) {
+                        if (steerNote >= 0) {
+                            steerNow = true;
+                            break;
+                        }
+                        try {
+                            Thread.sleep(20);
+                        } catch (InterruptedException e) {
+                            // keep waiting
+                        }
+                    }
+                    if (!current(g)) {
                         return;
+                    }
+                    if (steerNow) {
+                        endAt = 0; // play the steered step as soon as it is ready
+                        continue;
                     }
                     int note = Synth.noteOf(f);
                     String err;
@@ -957,15 +1054,15 @@ public final class SynthScreen extends FullScreen {
                     long start = (endAt != 0 && now - endAt < half) ? endAt : now;
                     endAt = start + halves * half;
                     count++;
-                    publish(out, sc, err != null ? "ARM ERR " + err
-                            : "ARM " + count + " " + Synth.noteName(note)
-                            + (chordTxt != null ? " " + chordTxt : (count > 1 ? " " + Synth.roman(walk.degree(q)) : " I"))
-                            + (changed != null ? "  > " + changed : ""));
-                    changed = null;
+                    String deg = chordTxt != null ? chordTxt : (count > 1 ? Synth.roman(walk.degree(q)) : "I");
+                    seqNow = Synth.noteName(note) + "  " + deg;
+                    seqKey = Synth.noteOf(walk.key());
+                    publish(out, sc, err != null ? "SEQ ERR " + err
+                            : "SEQ " + count + " " + Synth.noteName(note) + " " + deg);
                     f = walk.next(q);
                 }
             } catch (Throwable t) {
-                publish(null, null, "ARM ERR " + t);
+                publish(null, null, "SEQ ERR " + t);
             }
         }
 
@@ -1090,7 +1187,7 @@ public final class SynthScreen extends FullScreen {
         if (!load) {
             mem.put(s, p, lastNote, genOn ? genSeed : 0);
             preset = Synth.PRESET_MAX + 1 + mySlotsBefore(s);
-            msg = "SAVED INT " + (s + 1) + (genOn ? " (with ARM walk)" : "") + "  ALT+" + (s + 1) + " loads it";
+            msg = "SAVED INT " + (s + 1) + (genOn ? " (with SEQ)" : "") + "  ALT+" + (s + 1) + " loads it";
             startFlash("SAVE");
             return;
         }
@@ -1098,12 +1195,11 @@ public final class SynthScreen extends FullScreen {
         setPreset(Synth.PRESET_MAX + 1 + mySlotsBefore(s)); // LOAD
         if (wasOn || pendingSeed != 0) {
             genOn = true; // saved with ARM: walks again from the saved note
-            orchestra = false;
             genSeed = pendingSeed != 0 ? pendingSeed : genSeed;
             pendingSeed = 0;
         }
         trigger();
-        msg = "LOADED INT " + (s + 1) + (genOn ? " ARM" : "") + "  keys play it";
+        msg = "LOADED INT " + (s + 1) + (genOn ? " SEQ" : "") + "  keys play it";
         startFlash("LOAD");
     }
 
@@ -1147,21 +1243,19 @@ public final class SynthScreen extends FullScreen {
         return "INT " + (s + 1) + (q == null ? "" : " " + Synth.PRESET_NAMES[Synth.nearestPreset(q)]);
     }
 
-    // PLAY as one simple row; PROG rolls new chords on every key
-    private static final String[] UI_PLAY = {"NOTE", "CHORD", "PROG", "ARP"};
+    // PLAY as one simple row: a melody of single notes, chords, or arpeggios. (PROG is gone:
+    // in SEQ the chords are always a rolled progression; an old INT slot with PROG shows CHORD)
+    private static final String[] UI_PLAY = {"NOTE", "CHORD", "ARP"};
 
     private static int uiPlay(int[] q) {
         int m = q[Synth.P_PLAY];
         if (m == Synth.PLAY_NOTE) {
             return 0;
         }
-        if (m == Synth.PLAY_CHORD) {
+        if (m == Synth.PLAY_CHORD || m == Synth.PLAY_PROG) {
             return 1;
         }
-        if (m == Synth.PLAY_PROG) {
-            return 2;
-        }
-        return 3;
+        return 2;
     }
 
     private void setUiPlay(int v) {
@@ -1171,8 +1265,6 @@ public final class SynthScreen extends FullScreen {
             p[Synth.P_PLAY] = Synth.PLAY_NOTE;
         } else if (v == 1) {
             p[Synth.P_PLAY] = Synth.PLAY_CHORD;
-        } else if (v == 2) {
-            p[Synth.P_PLAY] = Synth.PLAY_PROG;
         } else if (p[Synth.P_PLAY] < Synth.PLAY_ARP) {
             p[Synth.P_PLAY] = Synth.PLAY_ARP;
         }
@@ -1184,7 +1276,7 @@ public final class SynthScreen extends FullScreen {
     }
 
     private void change(int delta) {
-        int i = ORDER[sel];
+        int i = order()[sel];
         if (i == PRESET_ROW) {
             setPreset(preset + (delta > 0 ? 1 : -1));
             return;
@@ -1207,7 +1299,7 @@ public final class SynthScreen extends FullScreen {
             return;
         }
         int max = Synth.PARAM_MAX[i];
-        if (i == Synth.P_SCALE || i == Synth.P_VOICE || i == Synth.P_CRUSH || i == Synth.P_CHORUS) {
+        if (i == Synth.P_SCALE || i == Synth.P_VOICE || i == Synth.P_CRUSH || i == Synth.P_CHORUS || i == Synth.P_MOVE) {
             // lists go round: after the last value comes the first again
             p[i] = (p[i] + (delta > 0 ? 1 : -1) + max + 1) % (max + 1);
             return;
@@ -1225,6 +1317,9 @@ public final class SynthScreen extends FullScreen {
         }
         if (i == Synth.P_LFO_DEPTH && v > 0 && p[Synth.P_LFO_DEST] == 0) {
             p[Synth.P_LFO_DEST] = 2; // the sweep moves the filter
+        }
+        if (i == Synth.P_LFO_DEPTH && v > 0 && p[Synth.P_LFO_RATE] == 0) {
+            p[Synth.P_LFO_RATE] = 20; // one row only: a slow wobble (about 0.5 Hz) if the preset has none
         }
     }
 
@@ -1245,17 +1340,17 @@ public final class SynthScreen extends FullScreen {
         diceLock = p[Synth.P_PLAY] == Synth.PLAY_PROG; // the saved chords stay: keys transpose them
         pendingSeed = mem.genSeed(s);
         msg = "INT " + (s + 1) + ": play a key, R = " + Synth.noteName(lastNote)
-                + (pendingSeed != 0 ? ", SPACE its ARM" : "");
+                + (pendingSeed != 0 ? ", SPACE plays its SEQ" : "");
     }
 
     private String hint() {
-        int i = ORDER[sel];
+        int i = order()[sel];
         return (i == PRESET_ROW) ? "PRESET: sound only (B / N); INT 1-9 at the end" : HINT[i];
     }
 
     private static boolean PARAM_FINE(int i) {
         return i == PRESET_ROW || i == Synth.P_BITS || i == Synth.P_ENGINE || i == Synth.P_LFO_DEST || i == Synth.P_PLAY || i == Synth.P_SCALE
-                || i == Synth.P_VOICE || i == Synth.P_TUNE || i == Synth.P_CRUSH || i == Synth.P_CHORUS;
+                || i == Synth.P_VOICE || i == Synth.P_TUNE || i == Synth.P_CRUSH || i == Synth.P_CHORUS || i == Synth.P_MOVE;
     }
 
     /** On-device probe: free RAM, audio outputs, and render time of every engine (note C4). */
@@ -1336,12 +1431,23 @@ public final class SynthScreen extends FullScreen {
                 lastNote = Synth.MAX_NOTE;
             }
             if (genOn) {
-                genSeed = 1 + ((rnd.nextInt() >>> 1) % 999999); // armed: a new walk from the new root
+                // SEQ is playing: the root stays, the note you play becomes the next chord (or note)
+                // of the sequence, then it goes on by itself from there. Q, then a key = new root.
+                steerNote = 12 * (octave + 1) + off;
+                lastNote = steerRoot;
+                msg = "SEQ: next on " + Synth.keyName(steerNote) + ", root stays " + Synth.keyName(steerRoot);
+                invalidate();
+                return true;
+            }
+            if (seqPage) {
+                genOn = true; // on the SEQ page a key (re)starts the sequencer from that root
+                hold = false;
+                genSeed = 1 + ((rnd.nextInt() >>> 1) % 999999);
             }
             trigger();
             return true;
         }
-        int step = (PARAM_FINE(ORDER[sel])) ? 1 : 5;
+        int step = (PARAM_FINE(order()[sel])) ? 1 : 5;
         switch (c) {
             case 'z':
                 if (octave > 2) {
@@ -1354,12 +1460,12 @@ public final class SynthScreen extends FullScreen {
                 }
                 break;
             case 'c':
-                sel = (sel + ORDER.length - 1) % ORDER.length;
+                sel = (sel + order().length - 1) % order().length;
                 lastMove = -1;
                 msg = hint();
                 break;
             case 'v':
-                sel = (sel + 1) % ORDER.length;
+                sel = (sel + 1) % order().length;
                 lastMove = 1;
                 msg = hint();
                 break;
@@ -1380,8 +1486,8 @@ public final class SynthScreen extends FullScreen {
                 break;
             case 'i':
                 diceLock = false;
-                preset = 0;
-                Synth.loadPreset(p, 0);
+                preset = Synth.INIT_PRESET;
+                System.arraycopy(Synth.defaults(), 0, p, 0, Synth.NPARAMS);
                 msg = "INIT";
                 break;
             case 'm': // next to B / N: does nothing, so a slip changes nothing
@@ -1393,51 +1499,40 @@ public final class SynthScreen extends FullScreen {
             case (char) 8: // DEL: next audio output (WAV / MIDI / TONE)
                 stopSound();
                 hold = false;
+                genOn = false; // the sequence stops too (it would show SEQ ON with no sound)
                 msg = "OUT " + audio.next();
                 break;
-            case ' ': // ARM: goes on by itself from the last note (the hidden GEN rules)
-                genOn = !genOn;
-                orchestra = true; // ARM: the orchestrina changes instrument by sections
-                // a new walk, or the one saved in the INT slot just loaded
-                genSeed = pendingSeed != 0 ? pendingSeed : 1 + ((rnd.nextInt() >>> 1) % 999999);
-                pendingSeed = 0;
-                hold = false;
-                if (genOn) {
+            case ' ': // SPACE: SYNTH page <-> SEQ page; entering SEQ starts the sequencer
+                seqPage = !seqPage;
+                int keep = sel;
+                sel = Math.min(otherSel, order().length - 1);
+                otherSel = keep;
+                topRow = 0;
+                lastMove = 1;
+                if (seqPage && !genOn) {
+                    genOn = true;
+                    // a new walk, or the one saved in the INT slot just loaded
+                    genSeed = pendingSeed != 0 ? pendingSeed : 1 + ((rnd.nextInt() >>> 1) % 999999);
+                    pendingSeed = 0;
+                    hold = false;
                     trigger();
-                    msg = "ARM: goes on by itself, keys = new root";
+                    msg = "SEQ: plays by itself; keys = next chord, root stays";
                     return true;
                 }
-                stopSound();
-                msg = "ARM off";
+                msg = seqPage ? "SEQ: keys = next chord, Q then a key = new root" : (genOn ? "SYNTH: change the sound, SEQ keeps going" : "SYNTH");
                 break;
             case 'q':
                 stopSound();
                 hold = false;
                 genOn = false;
-                orchestra = false;
-                diceLock = false;
+                    diceLock = false;
                 msg = "STOP";
                 break;
-            case '/': // ALT+G: GEN looks at the sound and starts a generative idea for it (with ARM)
-                stopSound();
-                hold = false;
-                diceLock = false;
-                if (slotOf(preset) < 0) {
-                    // the orchestrina starts on an instrument of its own choice (any built-in sound)
-                    preset = (rnd.nextInt() >>> 1) % (Synth.PRESET_MAX + 1);
-                    Synth.loadSound(p, preset);
-                }
-                String idea = Synth.solution(p, rnd);
-                genOn = true;
-                orchestra = true;
-                genSeed = 1 + ((rnd.nextInt() >>> 1) % 999999);
-                pendingSeed = 0;
-                trigger();
-                msg = "GEN: " + idea + " on " + presetName(preset) + "  SPACE stops";
+            case '/': // ALT+G: gone (one generative function: SPACE); does nothing
                 return true;
             case '"': // ALT+L: loop the same sound (for sampling)
                 if (genOn) {
-                    msg = "ARM is on: SPACE or Q stops it first";
+                    msg = "SEQ is on: Q stops it first";
                     break;
                 }
                 hold = !hold;
@@ -1508,7 +1603,9 @@ public final class SynthScreen extends FullScreen {
             int sp = p[Synth.P_SPACE];
             sp = (sp < 25) ? 50 : (sp < 75 ? 95 : 5); // 5% air -> 50% ambient -> 95% extreme -> 5%
             p[Synth.P_SPACE] = sp;
-            trigger();
+            if (!genOn) {
+                trigger(); // SEQ playing: it takes the new SPACE at its next step, no restart
+            }
             msg = "SPACE " + sp + "%" + (sp == 5 ? " air" : (sp == 50 ? " ambient" : " extreme"));
         }
     }
